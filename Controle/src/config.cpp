@@ -13,6 +13,7 @@ const int RPM_AVANT_moteur = 2000; // vitesse de rotation avant du moteur
 const int RPM_ARRIERE_moteur = -2000; // vitesse de rotation arrière du moteur
 const float FACTEUR_ASSISTANCE = 0.5; // Vitesse à laquelle le moteur vous accompagne
 const float ZONE_MORTE = 2.0;      // Courant minimum en Ampères avant que le moteur ne bouge (zone morte)
+const float DELTA_MAX_ANGLE = 15.0f; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
 #pragma endregion
 
 #pragma region Paramètres du WiFi

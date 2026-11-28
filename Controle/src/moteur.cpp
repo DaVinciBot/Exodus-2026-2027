@@ -111,7 +111,7 @@ bool MoteurBrushless::AngleVerification(bool inverseSymetrie) {
 
 bool MoteurBrushless::Actualiser() {
 
-    if (!_vesc.getVescValues()) { // plus de communication avec le VESC, on arrête le moteur et on affiche un message d'erreur
+    if (!_vesc.getVescValues(_can_id)) { // plus de communication avec le VESC, on arrête le moteur et on affiche un message d'erreur
         Logger::Log("Perte de communication VESC (ID: " + String(_can_id) + ")");
         Stop();
         return false; 
@@ -122,4 +122,27 @@ bool MoteurBrushless::Actualiser() {
         return false; // Signale un défaut critique au main
     }
     return true; // Aucun problème détecté
+
+
+    
+}
+bool MoteurBrushless::VerifierCoherenceEncodeur() {
+    float posActuelle = _vesc.data.pidPos; 
+
+    if (!_positionInitialisee) {
+        _dernierePosition = posActuelle;
+        _positionInitialisee = true;
+        return true;
+    }
+
+    float variation = abs(posActuelle - _dernierePosition);
+
+    if (variation > DELTA_MAX_ANGLE) {
+        Logger::Log("ERREUR  : Saut d'angle encodeur sur VESC " + String(_can_id) + 
+                    " (" + String(_dernierePosition) + "° -> " + String(posActuelle) + "°)");
+        return false;
+    }
+
+    _dernierePosition = posActuelle;
+    return true;
 }

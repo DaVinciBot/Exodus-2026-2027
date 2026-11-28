@@ -13,6 +13,7 @@ extern const int RPM_AVANT_moteur; // vitesse de rotation avant du moteur
 extern const int RPM_ARRIERE_moteur; // vitesse de rotation arrière du moteur
 extern const float FACTEUR_ASSISTANCE; // Paramètres de l'assistance (à régler empiriquement)
 extern const float ZONE_MORTE;      // Courant minimum en Ampères avant que le moteur ne bouge (zone morte)
+extern const float DELTA_MAX_ANGLE; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
 #pragma endregion
 
 #pragma region Paramètres du WiFi
