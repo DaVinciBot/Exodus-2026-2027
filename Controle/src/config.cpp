@@ -3,18 +3,14 @@
 //Fichier de configuration pour la définition des constantes utilisées dans le projet.
 
 #include "config.h"
+#include "main.h"
+#include "moteur.h"
 
 bool logs_actifs = true; // Active ou désactive tous les logs du projet
 
 #pragma region Paramètres Controle des capteurs et moteurs
 bool mode_libre = false; // par défaut en mode libre
 const int sensibilite_capteur_force = 25; // sensibilité des capteurs de force
-const int degmin_moteur = 0; // degré minimum de la position du moteur
-const int degmax_moteur = 110; // degré maximum de la position du moteur
-const int RPM_AVANT_moteur = 2000; // vitesse de rotation avant du moteur
-const int RPM_ARRIERE_moteur = -2000; // vitesse de rotation arrière du moteur
-const float FACTEUR_ASSISTANCE = 0.5; // Vitesse à laquelle le moteur vous accompagne
-const float ZONE_MORTE = 2.0;      // Courant minimum en Ampères avant que le moteur ne bouge (zone morte)
 const float DELTA_MAX_ANGLE = 15.0f; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
 #pragma endregion
 
@@ -41,3 +37,72 @@ const int can_id_moteur_coude_gauche = 1; // ID pour le moteur du coude gauche
 const int can_id_moteur_epaule_droit = 2; // ID pour le moteur de l'épaule droite
 const int can_id_moteur_epaule_gauche = 3; // ID pour le moteur de l'épaule gauche
 #pragma endregion
+
+
+
+// --- Configurations mécaniques individuelles ---
+ConfigMoteur cfgEpauleDroit = {
+    1,      // sensMoteur (+1 droite, -1 gauche)
+    0.0f,   // offsetZeroDeg (angle brut VESC bras vertical vers le bas)
+    -15.0f, // angleMinDeg (butée basse anatomique en °)
+    140.0f, // angleMaxDeg (butée haute anatomique en °)
+    5.0f,   // courantMax (limite de sécurité en A - à monter progressivement)
+    0.0f,   // kGraviteBras (courant A pour porter le bras seul à 90°)
+    0.0f,   // kGraviteCharge (courant A/kg à 90°)
+    0.15f,  // kp (gain proportionnel PD)
+    0.01f,  // kd (gain dérivé PD)
+    0.4f,   // kpButee (raideur du ressort virtuel en butée)
+    0.5f,   // zoneMorte (seuil minimal capteur d'effort)
+    1.0f    // facteurAssistance
+};
+
+ConfigMoteur cfgEpauleGauche = {
+    -1,     // sensMoteur inversé pour la symétrie gauche
+    0.0f,   // offsetZeroDeg (propre à l'encodeur gauche)
+    -15.0f, // angleMinDeg
+    140.0f, // angleMaxDeg
+    5.0f,   // courantMax
+    0.0f,   // kGraviteBras
+    0.0f,   // kGraviteCharge
+    0.15f,  // kp
+    0.01f,  // kd
+    0.4f,   // kpButee
+    0.5f,   // zoneMorte
+    1.0f    // facteurAssistance
+};
+
+ConfigMoteur cfgCoudeDroit = {
+    1,      // sensMoteur
+    0.0f,   // offsetZeroDeg
+    0.0f,   // angleMinDeg
+    130.0f, // angleMaxDeg
+    3.0f,   // courantMax (plus faible que l'épaule)
+    0.0f,   // kGraviteBras
+    0.0f,   // kGraviteCharge
+    0.10f,  // kp
+    0.008f, // kd
+    0.3f,   // kpButee
+    0.3f,   // zoneMorte
+    0.8f    // facteurAssistance
+};
+
+ConfigMoteur cfgCoudeGauche = {
+    -1,     // sensMoteur inversé pour la symétrie gauche
+    0.0f,   // offsetZeroDeg
+    0.0f,   // angleMinDeg
+    130.0f, // angleMaxDeg
+    3.0f,   // courantMax
+    0.0f,   // kGraviteBras
+    0.0f,   // kGraviteCharge
+    0.10f,  // kp
+    0.008f, // kd
+    0.3f,   // kpButee
+    0.3f,   // zoneMorte
+    0.8f    // facteurAssistance
+};
+
+// --- Instanciation des 4 moteurs ---
+MoteurBrushless MoteurCoudeDroit(can_id_moteur_coude_droit, cfgCoudeDroit);
+MoteurBrushless MoteurCoudeGauche(can_id_moteur_coude_gauche, cfgCoudeGauche);
+MoteurBrushless MoteurEpauleDroit(can_id_moteur_epaule_droit, cfgEpauleDroit);
+MoteurBrushless MoteurEpauleGauche(can_id_moteur_epaule_gauche, cfgEpauleGauche);

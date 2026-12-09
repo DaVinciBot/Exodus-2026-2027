@@ -1,5 +1,15 @@
 #include "main.h"
 #include "securite.h"
+#include "config.h"
+#include "moteur.h"
+
+extern MoteurBrushless MoteurCoudeDroit;
+extern MoteurBrushless MoteurCoudeGauche;
+extern MoteurBrushless MoteurEpauleDroit;
+extern MoteurBrushless MoteurEpauleGauche;
+
+
+
 
 #pragma region Initialisation des instances globales
 Web web;
@@ -7,11 +17,11 @@ Pression PressionBrasDroitDroit = Pression(PIN_PRESSION_BRAS_DROIT_DROIT);
 Pression PressionBrasDroitGauche = Pression(PIN_PRESSION_BRAS_DROIT_GAUCHE);
 Pression PressionBrasDroitHaut = Pression(PIN_PRESSION_BRAS_DROIT_HAUT);
 Pression PressionBrasDroitBas = Pression(PIN_PRESSION_BRAS_DROIT_BAS);
-MoteurBrushless MoteurCoudeDroit = MoteurBrushless(can_id_moteur_coude_droit);
-MoteurBrushless MoteurCoudeGauche = MoteurBrushless(can_id_moteur_coude_gauche);
-MoteurBrushless MoteurEpauleDroit = MoteurBrushless(can_id_moteur_epaule_droit);
-MoteurBrushless MoteurEpauleGauche = MoteurBrushless(can_id_moteur_epaule_gauche);
+
 #pragma endregion
+
+
+
 
 // Liste de tous les moteurs, utilisée pour la sécurité thermique.
 // L'ordre doit rester le même que la liste NOMS_MOTEURS dans data/index.html (index envoyé au site).
@@ -118,22 +128,22 @@ void loop()
     return;
   }
 
-  bool correctionCD = MoteurCoudeDroit.AngleVerification(false);
+  // bool correctionCD = MoteurCoudeDroit.AngleVerification(false);
 
-  if(!correctionCD) { //ne s' active que si le moteur n'a pas été corrigé par la fonction AngleVerification() (donc était déjà dans les limites)
-    if(mode_libre) {
-      MoteurCoudeDroit.FollowMvt();
-    } 
-    else {
-      if(PressionBrasDroitDroit.capteurDetecte()) {
-        MoteurCoudeDroit.Turn(true);
-      } else if(PressionBrasDroitGauche.capteurDetecte()) {
-        MoteurCoudeDroit.Turn(false);
-      } else {
-        MoteurCoudeDroit.Stop();
-      }
-    }
-  }
+  // if(!correctionCD) { //ne s' active que si le moteur n'a pas été corrigé par la fonction AngleVerification() (donc était déjà dans les limites)
+  //   if(mode_libre) {
+  //     MoteurCoudeDroit.FollowMvt();
+  //   } 
+  //   else {
+  //     if(PressionBrasDroitDroit.capteurDetecte()) {
+  //       MoteurCoudeDroit.Turn(true);
+  //     } else if(PressionBrasDroitGauche.capteurDetecte()) {
+  //       MoteurCoudeDroit.Turn(false);
+  //     } else {
+  //       MoteurCoudeDroit.Stop();
+  //     }
+  //   }
+  // }
 
 if (Logger::EstActif()) {
     Logger::Log(String(PressionBrasDroitDroit.capteurDetecte()));  
