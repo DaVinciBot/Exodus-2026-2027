@@ -1,6 +1,7 @@
 //Définition de la classe Web pour le serveur web en mode AP
 
 #include "web.h"
+#include "securite.h"
 
 static TelemetrieMoteur g_telemetrie = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0.0f, 0};
 static portMUX_TYPE g_telemetrieMux = portMUX_INITIALIZER_UNLOCKED;
@@ -64,16 +65,36 @@ void Web::tacheServeurWeb() // tâche du serveur web (instance)
   // Endpoint API pour fournir les données des moteurs et de la charge en temps réel
   server.on("/data", [this]() {
     TelemetrieMoteur t = getTelemetrieMoteur();
-    char jsonResponse[256];
+
+    // État du verrou lu directement dans le module Securite (protégé pour les deux cœurs)
+    CodeDefaut defaut = Securite::GetDefaut();
+    int batteriePct = (t.inpVoltage < TENSION_MIN_BATTERIE_PRESENTE) ? -1 : Securite::PourcentageBatterie(t.inpVoltage); // -1 = pas de batterie (USB)
+
+    char jsonResponse[512];
     snprintf(jsonResponse, sizeof(jsonResponse),
       "{\"tempMotor\":%.1f,\"battery\":%.1f,\"angle\":%.1f,\"rpm\":%.0f,\"current\":%.2f,\"chargeKg\":%.2f,"
       "\"etatThermique\":%u,\"tempAlerte\":%.0f,\"tempCritique\":%.0f,\"tempRearmement\":%.0f,"
-      "\"tempMax\":%.1f,\"moteurLePlusChaud\":%u}",
+      "\"tempMax\":%.1f,\"moteurLePlusChaud\":%u,"
+      "\"verrouille\":%s,\"defaut\":%u,\"nomDefaut\":\"%s\",\"moteurEnDefaut\":%d,\"batteriePct\":%d}",
       t.tempMotor, t.inpVoltage, t.angle, t.rpm, t.current, t.chargeKg,
       (unsigned)t.etatThermique, TEMP_ALERTE_MOTEUR, TEMP_CRITIQUE_MOTEUR, TEMP_REARMEMENT_MOTEUR,
-      t.tempMax, (unsigned)t.moteurLePlusChaud
+      t.tempMax, (unsigned)t.moteurLePlusChaud,
+      Securite::EstVerrouille() ? "true" : "false", (unsigned)defaut, Securite::NomDefaut(defaut),
+      (int)Securite::GetMoteurEnDefaut(), batteriePct
     );
     this->server.send(200, "application/json", jsonResponse);
+  });
+
+  // Arrêt d'urgence depuis le site : verrouille immédiatement le système (les moteurs sont coupés au prochain tour de loop())
+  server.on("/estop", HTTP_POST, [this]() {
+    Securite::Declencher(DEFAUT_ARRET_WEB);
+    this->server.send(200, "text/plain", "Arret d'urgence active");
+  });
+
+  // Demande de réarmement : traitée par loop(), qui la refuse si les conditions de sécurité ne sont pas réunies
+  server.on("/reset", HTTP_POST, [this]() {
+    Securite::DemanderReset();
+    this->server.send(202, "text/plain", "Demande de rearmement envoyee");
   });
 
   server.begin();

@@ -342,6 +342,85 @@
             background-color: rgba(239, 68, 68, 0.45);
         }
 
+        /* --- Sécurité : arrêt d'urgence ------------------------------------- */
+        .bandeau-arret {
+            max-width: 960px;
+            margin: 0 auto 20px;
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            text-align: center;
+            background-color: rgba(239, 68, 68, 0.3);
+            border: 3px solid var(--danger-color);
+            color: var(--texte);
+            animation: clignote 1s ease-in-out infinite;
+        }
+
+        .etat-securite {
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 12px;
+        }
+
+        .etat-securite.ok {
+            background-color: rgba(34, 197, 94, 0.2);
+            border: 2px solid var(--success-color);
+            color: var(--success-color);
+        }
+
+        .etat-securite.verrouille {
+            background-color: rgba(239, 68, 68, 0.25);
+            border: 2px solid var(--danger-color);
+            color: var(--texte);
+        }
+
+        .cause-defaut {
+            display: block;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        #estopButton {
+            width: 100%;
+            margin: 0 0 10px;
+            padding: 18px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            background-color: var(--danger-color);
+            border: 3px solid rgb(255, 255, 255);
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.8);
+        }
+
+        #estopButton:hover {
+            background-color: rgb(220, 38, 38);
+        }
+
+        #resetButton {
+            width: 100%;
+            margin: 0;
+            background-color: transparent;
+            border: 2px solid var(--DVB-secondaire);
+        }
+
+        #resetButton:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        #messageSecurite {
+            display: block;
+            min-height: 1.2em;
+            margin-top: 10px;
+            font-weight: 600;
+            text-align: center;
+            color: var(--DVB-secondaire);
+        }
+
         /* .exoskeleton-image {
             width: 100%;
             max-width: 300px;
@@ -360,9 +439,19 @@
         <img src="https://media.discordapp.net/attachments/1296821317898735646/1451249820542177402/Capture_decran_2025-12-17_160007.png?ex=69457d38&is=69442bb8&hm=db2ba0cc3d26f2c584ba4aa90527a7d28fdf9c7a44e270e93bb04ef2a30a87d8&=&format=webp&quality=lossless&width=354&height=349" alt="Logo" class="logo">
     </div> -->
     <h1>Interface de Contrôle Exodus</h1>
+    <div id="bandeauArret" class="bandeau-arret" role="alert" hidden></div>
     <div id="alerteThermique" class="alerte-thermique" role="alert" hidden></div>
     <br>
     <div class="container">
+        <div class="section">
+            <h2>Sécurité</h2>
+            <div id="etatSecurite" class="etat-securite ok" role="status" aria-live="polite">Système opérationnel</div>
+            <button id="estopButton" type="button">ARRÊT D'URGENCE</button>
+            <button id="resetButton" type="button" disabled>Réarmer le système</button>
+            <span id="messageSecurite" aria-live="polite"></span>
+            <div class="sensor">Batterie : <span id="batteriePct">--</span></div>
+        </div>
+
         <div class="section">
             <!-- <img class="exoskeleton-image" src="https://media.discordapp.net/attachments/1296821317898735646/1451249820273610875/IMG_7858.jpeg?ex=69457d38&is=69442bb8&hm=c769c8922fec1301107df35c09a9475fa50ca5d721146407f4b1d20cca16bec3&=&format=webp&width=885&height=541" alt="Exoskeleton"> -->
             <h2>Contrôles</h2>
@@ -590,9 +679,62 @@
             if (etat === 1) {
                 alerteThermique.textContent = `⚠ ${nom} chaud : ${temp} (seuil d'alerte ${data.tempAlerte} °C, arrêt à ${data.tempCritique} °C)`;
             } else if (etat === 2) {
-                alerteThermique.textContent = `SURCHAUFFE CRITIQUE ${nom} : ${temp} — moteurs coupés jusqu'à refroidissement sous ${data.tempRearmement} °C`;
+                alerteThermique.textContent = `SURCHAUFFE CRITIQUE ${nom} : ${temp} — réarmement possible sous ${data.tempRearmement} °C`;
             }
         }
+
+        /* --- Sécurité : verrou d'arrêt d'urgence (module Securite) -------- */
+        const bandeauArret = document.getElementById('bandeauArret');
+        const etatSecurite = document.getElementById('etatSecurite');
+        const estopButton = document.getElementById('estopButton');
+        const resetButton = document.getElementById('resetButton');
+        const messageSecurite = document.getElementById('messageSecurite');
+        const batteriePct = document.getElementById('batteriePct');
+
+        function renderSecurite(data) {
+            if (data.verrouille === undefined) return;
+
+            const verrouille = data.verrouille === true;
+            const moteur = data.moteurEnDefaut >= 0 ? ` (${NOMS_MOTEURS[data.moteurEnDefaut] || 'moteur ' + data.moteurEnDefaut})` : '';
+            const cause = data.nomDefaut + moteur;
+
+            bandeauArret.hidden = !verrouille;
+            bandeauArret.textContent = `⛔ SYSTÈME À L'ARRÊT : ${cause}`;
+
+            etatSecurite.classList.toggle('ok', !verrouille);
+            etatSecurite.classList.toggle('verrouille', verrouille);
+            if (verrouille) {
+                etatSecurite.textContent = 'VERROUILLÉ';
+                const detail = document.createElement('span');
+                detail.className = 'cause-defaut';
+                detail.textContent = cause;
+                etatSecurite.appendChild(detail);
+            } else {
+                etatSecurite.textContent = 'Système opérationnel';
+            }
+            resetButton.disabled = !verrouille;
+
+            if (data.batteriePct !== undefined) {
+                batteriePct.textContent = data.batteriePct < 0 ? 'non branchée (USB)' : data.batteriePct + ' %';
+            }
+        }
+
+        async function envoyerCommande(route) {
+            try {
+                const response = await fetch(route, { method: 'POST', cache: 'no-store' });
+                messageSecurite.textContent = response.ok ? await response.text() : 'Erreur HTTP ' + response.status;
+            } catch (err) {
+                messageSecurite.textContent = 'Échec : ESP32 injoignable';
+            }
+        }
+
+        estopButton.addEventListener('click', () => envoyerCommande('/estop'));
+
+        resetButton.addEventListener('click', () => {
+            if (confirm('Réarmer le système ? Vérifiez que personne n\'est en danger et que la cause de l\'arrêt est réglée.')) {
+                envoyerCommande('/reset');
+            }
+        });
 
         /* --- Récupération des données télémétrie en temps réel (/data) --- */
         const connectionStatus = document.getElementById('connectionStatus');
@@ -614,6 +756,7 @@
                     if (data.current !== undefined) document.getElementById('current').textContent = data.current.toFixed(2);
                     if (data.chargeKg !== undefined) document.getElementById('chargeKg').textContent = data.chargeKg.toFixed(2);
                     renderThermique(data);
+                    renderSecurite(data);
 
                     // Mise à jour de l'historique et du graphique
                     const charge = data.chargeKg !== undefined ? Math.max(0, data.chargeKg) : 0;
