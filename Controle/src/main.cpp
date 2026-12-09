@@ -1,4 +1,5 @@
 #include "main.h"
+#include "securite.h"
 
 #pragma region Initialisation des instances globales
 Web web;
@@ -46,6 +47,8 @@ Serial2.begin(115200, SERIAL_8N1, RXD2, TXD2);
 for (MoteurBrushless* moteur : tousLesMoteurs) {
     moteur->Init();
 }
+
+  Securite::Init(); // Verrouille le système si l'ESP32 vient de redémarrer après un plantage / watchdog / chute de tension
 
   if (TEMP_SIMULEE_MOTEUR >= 0.0f) { // Rappel pour ne pas oublier le mode test activé
     Logger::Log("MODE TEST : température SIMULÉE à " + String(TEMP_SIMULEE_MOTEUR, 1) +
@@ -99,7 +102,16 @@ void loop()
     }
   }
 
-  if (etatThermique == THERMIQUE_CRITIQUE) { // on coupe le courant de tous les moteurs 
+  // Surchauffe critique : déclenche le verrou d'arrêt d'urgence (module Securite)
+  if (etatThermique == THERMIQUE_CRITIQUE) {
+    Securite::Declencher(DEFAUT_SURCHAUFFE_MOTEUR, moteurLePlusChaud);
+  }
+
+  // Réarmement demandé depuis le site : refusé tant qu'un moteur est encore en état CRITIQUE (pas redescendu sous TEMP_REARMEMENT_MOTEUR)
+  Securite::TraiterDemandeReset(etatThermique != THERMIQUE_CRITIQUE);
+
+  // Verrou : moteurs coupés tant qu'un humain n'a pas réarmé. Les VESC continuent d'être lus (températures à jour sur le site)
+  if (Securite::EstVerrouille()) {
     arreterTousLesMoteurs();
     publierTelemetrie(etatThermique, tempMax, moteurLePlusChaud);
     delay(20);

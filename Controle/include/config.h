@@ -2,6 +2,7 @@
 //Convention : toutes les constantes dans ce fichier sont écrites en minuscules 
 
 #pragma once
+#include <stdint.h> // pour uint8_t, uint16_t, uint32_t (constantes de sécurité)
 #pragma region Paramètres Controle des capteurs et moteurs
 extern bool mode_libre; // par défaut en mode libre
 extern const int sensibilite_capteur_force; // sensibilité des capteurs de force
@@ -33,4 +34,23 @@ extern const int can_id_moteur_coude_droit; // ID pour le moteur du coude droit
 extern const int can_id_moteur_coude_gauche; // ID pour le moteur du coude gauche
 extern const int can_id_moteur_epaule_droit; // ID pour le moteur de l'épaule droite
 extern const int can_id_moteur_epaule_gauche; // ID pour le moteur de l'épaule gauche
+#pragma endregion
+
+#pragma region Paramètres de sécurité
+constexpr uint8_t  SECU_NB_MOTEURS_MAX = 4;         // Nombre de moteurs surveillés au maximum
+constexpr uint8_t  ECHECS_COMM_MAX = 3;             // Échecs de communication consécutifs tolérés avant arrêt (3 x 20 ms = 60 ms)
+constexpr uint32_t TIMEOUT_WATCHDOG_S = 1;          // Reset de l'ESP32 si loop() est bloquée plus longtemps, c'est en secondes
+constexpr uint16_t TIMEOUT_I2C_MS = 10;             // Durée maximale d'une transaction I2C en ms
+constexpr bool     VERROU_AU_DEMARRAGE = false;     // true = verrouillé à chaque démarrage (réarmement obligatoire). Mettre à true quand /reset existera sur le site
+
+constexpr float TEMP_ALERTE_MOSFET = 75.0f;         // Alerte (°C) des transistors du VESC
+constexpr float TEMP_CRITIQUE_MOSFET = 85.0f;       // Arrêt (°C) des transistors du VESC
+constexpr float TEMP_REARMEMENT_MOSFET = 65.0f;     // L'état critique reste verrouillé tant que les MOSFET ne sont pas redescendus sous cette valeur
+
+constexpr float TENSION_BATTERIE_VIDE = 19.8f;      // LiPo 6S à 3,3 V/cellule = 0 %
+constexpr float TENSION_BATTERIE_PLEINE = 25.2f;    // LiPo 6S à 4,2 V/cellule = 100 %
+constexpr float POURCENT_BATTERIE_ALERTE = 20.0f;   // Alerte batterie faible (%)
+constexpr float POURCENT_BATTERIE_CRITIQUE = 5.0f;  // Coupure (%) imposée par le CDC
+constexpr uint32_t DUREE_BATTERIE_CRITIQUE_MS = 2000; // La tension doit rester sous le seuil critique pendant cette durée (évite les fausses coupures dues aux chutes de tension sous effort)
+constexpr float TENSION_MIN_BATTERIE_PRESENTE = 5.0f; // En dessous : pas de batterie (ESP32 alimenté par USB), on ne surveille pas
 #pragma endregion
