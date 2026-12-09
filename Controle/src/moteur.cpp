@@ -148,8 +148,7 @@ bool MoteurBrushless::VerifierCoherenceEncodeur() {
 }
 
 void MoteurBrushless::ArretSecurite() {
-    // Mode SET_CURRENT à 0 A : plus aucun courant dans les bobinages, donc plus de couple ni d'échauffement.
-    // Attention : le moteur est libre, le bras n'est plus retenu.
+    // Mode SET_CURRENT à 0 A, le moteur est libre donc le bras n'est plus retenu.
     _vesc.setCurrent(0.0f, _can_id);
 }
 
@@ -161,7 +160,7 @@ EtatThermique MoteurBrushless::VerifierTemperature() {
         _etatThermique = THERMIQUE_CRITIQUE;
     }
     else if (_etatThermique == THERMIQUE_CRITIQUE && temp > TEMP_REARMEMENT_MOTEUR) {
-        // Hystérésis : on reste en arrêt critique tant que le moteur n'a pas suffisamment refroidi
+        // on reste en arrêt critique tant que le moteur n'a pas suffisamment refroidi
     }
     else if (temp >= TEMP_ALERTE_MOTEUR) {
         _etatThermique = THERMIQUE_ALERTE;
@@ -170,7 +169,7 @@ EtatThermique MoteurBrushless::VerifierTemperature() {
         _etatThermique = THERMIQUE_NORMAL;
     }
 
-    if (_etatThermique != precedent) { // On ne log que les changements d'état pour ne pas saturer le port série
+    if (_etatThermique != precedent) { // On ne log que les changements d'état pour pas que y'est 40 000 logs par seconde.
         static const char* noms[] = {"NORMAL", "ALERTE", "CRITIQUE"};
         Logger::Log("Etat thermique VESC " + String(_can_id) + " : " + noms[precedent] + " -> " + noms[_etatThermique] +
                     " (" + String(temp, 1) + " °C)");

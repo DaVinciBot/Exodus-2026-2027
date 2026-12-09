@@ -8,11 +8,11 @@
 #include "VescUart.h"
 #include <Arduino.h>
 
-// État thermique d'un moteur (valeurs envoyées telles quelles au site web)
+// État thermique d'un moteur, les valeurs sont envoyées telles quelles au site
 enum EtatThermique : uint8_t {
     THERMIQUE_NORMAL = 0,   // Température normale
-    THERMIQUE_ALERTE = 1,   // Température >= TEMP_ALERTE_MOTEUR : alerte sur le site
-    THERMIQUE_CRITIQUE = 2  // Température >= TEMP_CRITIQUE_MOTEUR : arrêt des moteurs qui sont verrouillés jusqu'à TEMP_REARMEMENT_MOTEUR
+    THERMIQUE_ALERTE = 1,   // Température >= TEMP_ALERTE_MOTEUR = alerte sur le site
+    THERMIQUE_CRITIQUE = 2  // Température >= TEMP_CRITIQUE_MOTEUR  arrêt des moteurs qui sont verrouillés jusqu'à TEMP_REARMEMENT_MOTEUR
 };
 
 class MoteurBrushless {

@@ -80,7 +80,7 @@ void loop()
   for (uint8_t i = 0; i < sizeof(tousLesMoteurs) / sizeof(tousLesMoteurs[0]); i++) {
     MoteurBrushless* moteur = tousLesMoteurs[i];
 
-    if (!moteur->Actualiser()) { // actualise les informations du vesc, stoppe le moteur et retourne false si il y a un problème
+    if (!moteur->Actualiser()) { // actualise les informations du vesc, stop le moteur et retourne false si il y a un problème
       delay(20);
       return;
     }
@@ -93,7 +93,7 @@ void loop()
     }
   }
 
-  if (etatThermique == THERMIQUE_CRITIQUE) { // Surchauffe critique : on coupe le courant de tous les moteurs et on ne fait aucune commande de mouvement
+  if (etatThermique == THERMIQUE_CRITIQUE) { // on coupe le courant de tous les moteurs 
     arreterTousLesMoteurs();
     publierTelemetrie(etatThermique, tempMax, moteurLePlusChaud);
     delay(20);
