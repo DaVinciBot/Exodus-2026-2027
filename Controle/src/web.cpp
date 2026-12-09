@@ -2,7 +2,7 @@
 
 #include "web.h"
 
-static TelemetrieMoteur g_telemetrie = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+static TelemetrieMoteur g_telemetrie = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0.0f, 0};
 static portMUX_TYPE g_telemetrieMux = portMUX_INITIALIZER_UNLOCKED;
 
 void setTelemetrieMoteur(const TelemetrieMoteur& data) {
@@ -64,10 +64,14 @@ void Web::tacheServeurWeb() // tâche du serveur web (instance)
   // Endpoint API pour fournir les données des moteurs et de la charge en temps réel
   server.on("/data", [this]() {
     TelemetrieMoteur t = getTelemetrieMoteur();
-    char jsonResponse[160];
+    char jsonResponse[256];
     snprintf(jsonResponse, sizeof(jsonResponse),
-      "{\"tempMotor\":%.1f,\"battery\":%.1f,\"angle\":%.1f,\"rpm\":%.0f,\"current\":%.2f,\"chargeKg\":%.2f}",
-      t.tempMotor, t.inpVoltage, t.angle, t.rpm, t.current, t.chargeKg
+      "{\"tempMotor\":%.1f,\"battery\":%.1f,\"angle\":%.1f,\"rpm\":%.0f,\"current\":%.2f,\"chargeKg\":%.2f,"
+      "\"etatThermique\":%u,\"tempAlerte\":%.0f,\"tempCritique\":%.0f,\"tempRearmement\":%.0f,"
+      "\"tempMax\":%.1f,\"moteurLePlusChaud\":%u}",
+      t.tempMotor, t.inpVoltage, t.angle, t.rpm, t.current, t.chargeKg,
+      (unsigned)t.etatThermique, TEMP_ALERTE_MOTEUR, TEMP_CRITIQUE_MOTEUR, TEMP_REARMEMENT_MOTEUR,
+      t.tempMax, (unsigned)t.moteurLePlusChaud
     );
     this->server.send(200, "application/json", jsonResponse);
   });

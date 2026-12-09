@@ -8,6 +8,13 @@
 #include "VescUart.h"
 #include <Arduino.h>
 
+// État thermique d'un moteur (valeurs envoyées telles quelles au site web)
+enum EtatThermique : uint8_t {
+    THERMIQUE_NORMAL = 0,   // Température normale
+    THERMIQUE_ALERTE = 1,   // Température >= TEMP_ALERTE_MOTEUR : alerte sur le site
+    THERMIQUE_CRITIQUE = 2  // Température >= TEMP_CRITIQUE_MOTEUR : arrêt des moteurs qui sont verrouillés jusqu'à TEMP_REARMEMENT_MOTEUR
+};
+
 class MoteurBrushless {
     public:
         MoteurBrushless(int can_id); //Iniialisation du moteur avec son ID CAN
@@ -18,7 +25,7 @@ class MoteurBrushless {
         void setPosition(float pos, uint8_t canId); // Régler la position du moteur à une valeur spécifique en degrés, avec un ID CAN pour les commandes relayées
         void PrintData(); // Affiche les données actuelles du moteur (position, RPM, température, etc.)
         void FollowMvt();
-        bool MoteurBrushless::Actualiser(); //Fonction pour actualiser les données de l'encodeur une seule fois par boucle et stopper si aucune information
+        bool Actualiser(); //Fonction pour actualiser les données de l'encodeur une seule fois par boucle et stopper si aucune information
         bool AngleVerification(bool inverseSymetrie); // Vérifie si l'angle du moteur est dans les limites définies, retourne true si l'angle a été modifié, false si il était déjà dans les limites
         float GetTempMotor() const { return _vesc.data.tempMotor; }
         float GetVoltage() const { return _vesc.data.inpVoltage; }
@@ -28,6 +35,9 @@ class MoteurBrushless {
         float EstimerChargeKg(float brasDeLevierMetres = 0.35f, float kt = 0.1f) const; // Estimation de la charge portée en kg
         bool VerifierCoherenceEncodeur(); // Vérifie la cohérence de l'encodeur en comparant la position actuelle avec la position précédente et la variation maximale autorisée (DELTA_MAX_ANGLE)
         // valeur du bras de levier et de Kt pris arbitrairement, à ajuster selon les caractéristiques du moteur et du bras de levier.
+        EtatThermique VerifierTemperature(); // Met à jour et retourne l'état thermique du moteur à partir de tempMotor (à appeler après Actualiser())
+        EtatThermique GetEtatThermique() const { return _etatThermique; }
+        void ArretSecurite(); // Coupe le couple du moteur (SET_CURRENT à 0 A) : le moteur devient libre et ne chauffe plus
         
     private:
         VescUart _vesc; // Instance de la classe VescUart pour communiquer avec le VESC
@@ -38,4 +48,5 @@ class MoteurBrushless {
         const int _RPM_ARRIERE_moteur = RPM_ARRIERE_moteur; // Vitesse de rotation arrière du moteur pour faire tourner le moteur dans le sens antihoraire
         float _dernierePosition = 0.0f;   // Dernière position connue du moteur pour vérifier la cohérence de l'encodeur
         bool _positionInitialisee = false;  //vérifie si il existe une dernière position connue du moteur 
+        EtatThermique _etatThermique = THERMIQUE_NORMAL; // Dernier état thermique calculé par VerifierTemperature()
 };

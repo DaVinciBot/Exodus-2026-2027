@@ -12,7 +12,33 @@ MoteurBrushless MoteurEpauleDroit = MoteurBrushless(can_id_moteur_epaule_droit);
 MoteurBrushless MoteurEpauleGauche = MoteurBrushless(can_id_moteur_epaule_gauche);
 #pragma endregion
 
+// Liste de tous les moteurs, utilisée pour la sécurité thermique.
+// L'ordre doit rester le même que la liste NOMS_MOTEURS dans data/index.html (index envoyé au site).
+// Un moteur non branché bloque tout (Actualiser() échoue) : le retirer de la liste tant qu'il n'est pas monté.
+MoteurBrushless* const tousLesMoteurs[] = { &MoteurCoudeDroit, &MoteurCoudeGauche, &MoteurEpauleDroit, &MoteurEpauleGauche };
+
 bool modeLibre = true;
+
+void arreterTousLesMoteurs() {
+  for (MoteurBrushless* moteur : tousLesMoteurs) {
+    moteur->ArretSecurite();
+  }
+}
+
+// Mise à jour de la télémétrie pour le serveur Web (Core 0)
+void publierTelemetrie(EtatThermique etatThermique, float tempMax, uint8_t moteurLePlusChaud) {
+  TelemetrieMoteur telemetry;
+  telemetry.tempMotor = MoteurCoudeDroit.GetTempMotor();
+  telemetry.inpVoltage = MoteurCoudeDroit.GetVoltage();
+  telemetry.angle = MoteurCoudeDroit.GetPosition();
+  telemetry.rpm = MoteurCoudeDroit.GetRpm();
+  telemetry.current = MoteurCoudeDroit.GetCurrent();
+  telemetry.chargeKg = MoteurCoudeDroit.EstimerChargeKg(0.35f, 0.1f); // levier de 35 cm et kt approx
+  telemetry.etatThermique = etatThermique;
+  telemetry.tempMax = tempMax;
+  telemetry.moteurLePlusChaud = moteurLePlusChaud;
+  setTelemetrieMoteur(telemetry);
+}
 
 void setup()
 {
@@ -46,12 +72,35 @@ void setup()
 void loop()
 {
 
-if (!MoteurCoudeDroit.Actualiser()) { //Lance la fonction actualiser(), qui actualise les informations du vesc, qui stoppe le moteur et retourne false si il y a un problème, et qui retourne true si il n'y a pas de problème
+  // Actualisation + sécurité thermique des 4 moteurs : on garde l'état le plus grave et le moteur le plus chaud
+  EtatThermique etatThermique = THERMIQUE_NORMAL;
+  float tempMax = -1000.0f;
+  uint8_t moteurLePlusChaud = 0;
+
+  for (uint8_t i = 0; i < sizeof(tousLesMoteurs) / sizeof(tousLesMoteurs[0]); i++) {
+    MoteurBrushless* moteur = tousLesMoteurs[i];
+
+    if (!moteur->Actualiser()) { // actualise les informations du vesc, stoppe le moteur et retourne false si il y a un problème
+      delay(20);
+      return;
+    }
+
+    etatThermique = max(etatThermique, moteur->VerifierTemperature());
+
+    if (moteur->GetTempMotor() > tempMax) {
+      tempMax = moteur->GetTempMotor();
+      moteurLePlusChaud = i;
+    }
+  }
+
+  if (etatThermique == THERMIQUE_CRITIQUE) { // Surchauffe critique : on coupe le courant de tous les moteurs et on ne fait aucune commande de mouvement
+    arreterTousLesMoteurs();
+    publierTelemetrie(etatThermique, tempMax, moteurLePlusChaud);
     delay(20);
     return;
   }
 
- bool correctionCD = MoteurCoudeDroit.AngleVerification(false);
+  bool correctionCD = MoteurCoudeDroit.AngleVerification(false);
 
   if(!correctionCD) { //ne s' active que si le moteur n'a pas été corrigé par la fonction AngleVerification() (donc était déjà dans les limites)
     if(modeLibre) {
@@ -69,20 +118,12 @@ if (!MoteurCoudeDroit.Actualiser()) { //Lance la fonction actualiser(), qui actu
   }
 
   Logger::Log(String(PressionBrasDroitDroit.capteurDetecte()));  
-  Logger::Log(String(PressionBrasDroitGauche.capteurDetecte()));  
+  Logger::Log(String(PressionBrasDroitGauche.capteurDetecte()));  // A changer pour les loadcells
   Logger::Log(String(PressionBrasDroitHaut.capteurDetecte()));  
   Logger::Log(String(PressionBrasDroitBas.capteurDetecte()));
 
 
-  // Mise à jour de la télémétrie pour le serveur Web (Core 0)
-  TelemetrieMoteur telemetry;
-  telemetry.tempMotor = MoteurCoudeDroit.GetTempMotor();
-  telemetry.inpVoltage = MoteurCoudeDroit.GetVoltage();
-  telemetry.angle = MoteurCoudeDroit.GetPosition();
-  telemetry.rpm = MoteurCoudeDroit.GetRpm();
-  telemetry.current = MoteurCoudeDroit.GetCurrent();
-  telemetry.chargeKg = MoteurCoudeDroit.EstimerChargeKg(0.35f, 0.1f); // levier de 35 cm et kt approx
-  setTelemetrieMoteur(telemetry);
+  publierTelemetrie(etatThermique, tempMax, moteurLePlusChaud);
 
   delay(20);
 

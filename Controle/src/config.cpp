@@ -16,9 +16,16 @@ const float ZONE_MORTE = 2.0;      // Courant minimum en Ampères avant que le m
 const float DELTA_MAX_ANGLE = 15.0f; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
 #pragma endregion
 
+#pragma region Sécurité thermique des moteurs
+// Valeurs à adapter selon les caractéristiques des moteurs et les besoins du projet
+const float TEMP_ALERTE_MOTEUR = 70.0f;     // Alerte sur le site
+const float TEMP_CRITIQUE_MOTEUR = 90.0f;   // Arrêt de tous les moteurs
+const float TEMP_REARMEMENT_MOTEUR = 60.0f; // L'arrêt reste verrouillé tant que le moteur n'est pas redescendu sous cette valeur
+#pragma endregion
+
 #pragma region Paramètres du WiFi
 const char* ssid = "Exodus";       // Nom du réseau Wi-Fi
-const char* password = "Exodus25"; // Mot de passe du réseau Wi-Fi
+const char* password = "Exodus26"; // Mot de passe du réseau Wi-Fi
 #pragma endregion
 
 #pragma region CAN ID moteur Brushless

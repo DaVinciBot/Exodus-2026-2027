@@ -17,6 +17,9 @@ struct TelemetrieMoteur {
     float rpm;
     float current;
     float chargeKg;
+    uint8_t etatThermique; // 0 = normal, 1 = alerte, 2 = critique => voir EtatThermique dans moteur.h (état le plus grave des 4 moteurs)
+    float tempMax;             // Température du moteur le plus chaud (°C)
+    uint8_t moteurLePlusChaud; // Index dans tousLesMoteurs[] (main.cpp) : 0 = coude droit, 1 = coude gauche, 2 = épaule droite, 3 = épaule gauche
 };
 
 // Fonction pour mettre à jour la télémétrie depuis la boucle principale
