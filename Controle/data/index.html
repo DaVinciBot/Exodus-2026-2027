@@ -590,7 +590,7 @@
             if (etat === 1) {
                 alerteThermique.textContent = `⚠ ${nom} chaud : ${temp} (seuil d'alerte ${data.tempAlerte} °C, arrêt à ${data.tempCritique} °C)`;
             } else if (etat === 2) {
-                alerteThermique.textContent = `⛔ SURCHAUFFE CRITIQUE ${nom} : ${temp} — moteurs coupés jusqu'à refroidissement sous ${data.tempRearmement} °C`;
+                alerteThermique.textContent = `SURCHAUFFE CRITIQUE ${nom} : ${temp} — moteurs coupés jusqu'à refroidissement sous ${data.tempRearmement} °C`;
             }
         }
 

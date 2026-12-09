@@ -21,6 +21,11 @@ const float DELTA_MAX_ANGLE = 15.0f; // Variation maximale de l'angle du moteur 
 const float TEMP_ALERTE_MOTEUR = 70.0f;     // Alerte sur le site
 const float TEMP_CRITIQUE_MOTEUR = 90.0f;   // Arrêt de tous les moteurs
 const float TEMP_REARMEMENT_MOTEUR = 60.0f; // L'arrêt reste verrouillé tant que le moteur n'est pas redescendu sous cette valeur
+
+// TEST UNIQUEMENT 
+// Remettre à -1.0f après les tests, sinon le vrai capteur est ignoré pour ce moteur
+const float TEMP_SIMULEE_MOTEUR = -1.0f;
+const int CAN_ID_TEMP_SIMULEE = 0;
 #pragma endregion
 
 #pragma region Paramètres du WiFi

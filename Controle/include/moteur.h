@@ -27,7 +27,10 @@ class MoteurBrushless {
         void FollowMvt();
         bool Actualiser(); //Fonction pour actualiser les données de l'encodeur une seule fois par boucle et stopper si aucune information
         bool AngleVerification(bool inverseSymetrie); // Vérifie si l'angle du moteur est dans les limites définies, retourne true si l'angle a été modifié, false si il était déjà dans les limites
-        float GetTempMotor() const { return _vesc.data.tempMotor; }
+        float GetTempMotor() const { // Température du moteur, ou température simulée si le mode test est activé pour ce moteur (cf. config.cpp)
+            if (TEMP_SIMULEE_MOTEUR >= 0.0f && _can_id == CAN_ID_TEMP_SIMULEE) return TEMP_SIMULEE_MOTEUR;
+            return _vesc.data.tempMotor;
+        }
         float GetVoltage() const { return _vesc.data.inpVoltage; }
         float GetPosition() const { return _vesc.data.pidPos; }
         float GetRpm() const { return _vesc.data.rpm; }

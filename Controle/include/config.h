@@ -20,6 +20,8 @@ extern const float DELTA_MAX_ANGLE; // Variation maximale de l'angle du moteur e
 extern const float TEMP_ALERTE_MOTEUR;     // Température (°C) à partir de laquelle une alerte est affichée sur le site
 extern const float TEMP_CRITIQUE_MOTEUR;   // Température (°C) à partir de laquelle TOUS les moteurs sont arrêtés
 extern const float TEMP_REARMEMENT_MOTEUR; // Température (°C) en dessous de laquelle l'arrêt critique est levé (doit être < TEMP_ALERTE_MOTEUR)
+extern const float TEMP_SIMULEE_MOTEUR;    // TEST : température forcée (°C) pour le moteur CAN_ID_TEMP_SIMULEE, -1 = désactivé (valeur réelle du capteur)
+extern const int CAN_ID_TEMP_SIMULEE;      // TEST : ID CAN du moteur dont la température est simulée
 #pragma endregion
 
 #pragma region Paramètres du WiFi

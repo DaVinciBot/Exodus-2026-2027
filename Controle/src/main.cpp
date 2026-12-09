@@ -45,6 +45,11 @@ void setup()
   Serial.begin(115200); // Démarre la communication série pour le debug
   Serial.println("------------------------------");
   Serial.println("Démarrage du système...");
+
+  if (TEMP_SIMULEE_MOTEUR >= 0.0f) { // Rappel pour ne pas oublier le mode test activé
+    Logger::Log("MODE TEST : température SIMULÉE à " + String(TEMP_SIMULEE_MOTEUR, 1) +
+                " °C pour le moteur CAN " + String(CAN_ID_TEMP_SIMULEE) + " ,capteur réel ignoré");
+  }
   
   #pragma region lancement du système de fichiers LittleFS
     if(!LITTLEFS.begin()){

@@ -153,7 +153,7 @@ void MoteurBrushless::ArretSecurite() {
 }
 
 EtatThermique MoteurBrushless::VerifierTemperature() {
-    float temp = _vesc.data.tempMotor;
+    float temp = GetTempMotor(); // passe par GetTempMotor() pour prendre en compte la température simulée en mode test
     EtatThermique precedent = _etatThermique;
 
     if (temp >= TEMP_CRITIQUE_MOTEUR) {
