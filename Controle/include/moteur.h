@@ -18,6 +18,7 @@ enum EtatThermique : uint8_t {
 class MoteurBrushless {
     public:
         MoteurBrushless(int can_id); //Iniialisation du moteur avec son ID CAN
+        void Init(); // Initialisation de la communication série avec le VESC (Serial2)
         void Turn(bool senshoraire = true); // Tourne le moteur dans le sens horaire ou antihoraire selon la position actuelle du moteur et les limites définies
         void Stop(); // Arrête le moteur et affiche la position actuelle du moteur
         int Position(); // Retourne la position actuelle du moteur en degrés
@@ -45,10 +46,6 @@ class MoteurBrushless {
     private:
         VescUart _vesc; // Instance de la classe VescUart pour communiquer avec le VESC
         const int _can_id; // ID CAN du moteur pour les commandes relayées en communication CAN
-        const int _degmin_moteur = degmin_moteur; // Degré minimum de la position du moteur. Sécurité pour éviter de dépasser les limites physiques d'un bras
-        const int _degmax_moteur = degmax_moteur; // Degré maximum de la position du moteur. Sécurité pour éviter de dépasser les limites physiques d'un bras
-        const int _RPM_AVANT_moteur = RPM_AVANT_moteur; // Vitesse de rotation avant du moteur pour faire tourner le moteur dans le sens horaire
-        const int _RPM_ARRIERE_moteur = RPM_ARRIERE_moteur; // Vitesse de rotation arrière du moteur pour faire tourner le moteur dans le sens antihoraire
         float _dernierePosition = 0.0f;   // Dernière position connue du moteur pour vérifier la cohérence de l'encodeur
         bool _positionInitialisee = false;  //vérifie si il existe une dernière position connue du moteur 
         EtatThermique _etatThermique = THERMIQUE_NORMAL; // Dernier état thermique calculé par VerifierTemperature()

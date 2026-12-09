@@ -17,8 +17,6 @@ MoteurBrushless MoteurEpauleGauche = MoteurBrushless(can_id_moteur_epaule_gauche
 // Un moteur non branché bloque tout (Actualiser() échoue) : le retirer de la liste tant qu'il n'est pas monté.
 MoteurBrushless* const tousLesMoteurs[] = { &MoteurCoudeDroit, &MoteurCoudeGauche, &MoteurEpauleDroit, &MoteurEpauleGauche };
 
-bool modeLibre = true;
-
 void arreterTousLesMoteurs() {
   for (MoteurBrushless* moteur : tousLesMoteurs) {
     moteur->ArretSecurite();
@@ -42,9 +40,12 @@ void publierTelemetrie(EtatThermique etatThermique, float tempMax, uint8_t moteu
 
 void setup()
 {
-  Serial.begin(115200); // Démarre la communication série pour le debug
-  Serial.println("------------------------------");
-  Serial.println("Démarrage du système...");
+Serial.begin(115200);
+Logger::SetActif(logs_actifs); // Applique l'état initial des logs défini dans config.cpp
+Serial2.begin(115200, SERIAL_8N1, RXD2, TXD2);
+for (MoteurBrushless* moteur : tousLesMoteurs) {
+    moteur->Init();
+}
 
   if (TEMP_SIMULEE_MOTEUR >= 0.0f) { // Rappel pour ne pas oublier le mode test activé
     Logger::Log("MODE TEST : température SIMULÉE à " + String(TEMP_SIMULEE_MOTEUR, 1) +
@@ -108,7 +109,7 @@ void loop()
   bool correctionCD = MoteurCoudeDroit.AngleVerification(false);
 
   if(!correctionCD) { //ne s' active que si le moteur n'a pas été corrigé par la fonction AngleVerification() (donc était déjà dans les limites)
-    if(modeLibre) {
+    if(mode_libre) {
       MoteurCoudeDroit.FollowMvt();
     } 
     else {
@@ -122,10 +123,12 @@ void loop()
     }
   }
 
-  Logger::Log(String(PressionBrasDroitDroit.capteurDetecte()));  
-  Logger::Log(String(PressionBrasDroitGauche.capteurDetecte()));  // A changer pour les loadcells
-  Logger::Log(String(PressionBrasDroitHaut.capteurDetecte()));  
-  Logger::Log(String(PressionBrasDroitBas.capteurDetecte()));
+if (Logger::EstActif()) {
+    Logger::Log(String(PressionBrasDroitDroit.capteurDetecte()));  
+    Logger::Log(String(PressionBrasDroitGauche.capteurDetecte()));  // À changer pour les loadcells
+    Logger::Log(String(PressionBrasDroitHaut.capteurDetecte()));  
+    Logger::Log(String(PressionBrasDroitBas.capteurDetecte()));
+}
 
 
   publierTelemetrie(etatThermique, tempMax, moteurLePlusChaud);

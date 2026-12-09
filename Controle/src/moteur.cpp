@@ -2,26 +2,31 @@
 // Pour empécher l'encodeur de donner des fausses valeurs dangereuses, on peut créer une fonction qui vérifie qu'à chaque boucle, l'angle du moteur de varie que d'une quatité maximale définie par rapport à la dernière boucle (si l'encodeur bouge mais n'est pas débranché, il va d'un coup donner une valeur d'angle possible mais incohérente par rapport à la valeur précédente)
 #include "moteur.h"
 
-MoteurBrushless::MoteurBrushless(int can_id) : _can_id(can_id) { // Initialisation du VESC et de la communication série
-    Serial2.begin(115200, SERIAL_8N1, RXD2, TXD2); // UART VESC (baudrate par défaut VESC)
-    _vesc.setSerialPort(&Serial2); // port de communication des VESC
-    _vesc.setDebugPort(&Serial); // port de debug des VESC
-    Logger::Log("Communication série pour le VESC " + String(_can_id) + " démarrée sur RXD2: " + String(RXD2) + " et TXD2: " + String(TXD2));
+MoteurBrushless::MoteurBrushless(int can_id) : _can_id(can_id) {
+    // Le constructeur ne fait aucune opération matérielle avant setup()
+}
+
+void MoteurBrushless::Init() {
+    _vesc.setSerialPort(&Serial2);
+    _vesc.setDebugPort(&Serial);
+    Logger::Log("Communication série pour le VESC " + String(_can_id) + " prête sur RXD2: " + String(RXD2) + " et TXD2: " + String(TXD2));
 }
 
 void MoteurBrushless::Turn(bool senshoraire) { // Tourne le moteur dans le sens horaire ou antihoraire selon la position actuelle du moteur et les limites définies
     _vesc.getVescValues();
     if (senshoraire) {
-        _vesc.setRPM(_RPM_AVANT_moteur, _can_id);
+        _vesc.setRPM(RPM_AVANT_moteur, _can_id);
     } else if(MoteurBrushless::Position() < degmax_moteur) {
-        _vesc.setRPM(_RPM_ARRIERE_moteur, _can_id);
+        _vesc.setRPM(RPM_ARRIERE_moteur, _can_id);
     }
     Logger::Log(String(_vesc.data.pidPos));
 }
 
-void MoteurBrushless::Stop() { // Arrête le moteur et affiche la position actuelle du moteur
+void MoteurBrushless::Stop() {
     _vesc.setRPM(0, _can_id);
-    Logger::Log("Arrêt du moteur. Position: " + String(_vesc.data.pidPos));
+    if (Logger::EstActif()) {
+        Logger::Log("Arrêt du moteur (ID " + String(_can_id) + "). Position: " + String(_vesc.data.pidPos));
+    }
 }
 
 int MoteurBrushless::Position() { // Retourne la position actuelle du moteur en degrés
@@ -110,22 +115,23 @@ bool MoteurBrushless::AngleVerification(bool inverseSymetrie) {
 }
 
 bool MoteurBrushless::Actualiser() {
-
-    if (!_vesc.getVescValues(_can_id)) { // plus de communication avec le VESC, on arrête le moteur et on affiche un message d'erreur
-        Logger::Log("Perte de communication VESC (ID: " + String(_can_id) + ")");
-        Stop();
+    if (!_vesc.getVescValues(_can_id)) {
+        Logger::Log("ERREUR CRITIQUE : Perte de communication VESC (ID: " + String(_can_id) + ")");
+        ArretSecurite();
         return false; 
     }
-    if (_vesc.data.error != 0) { //panne active détectée, on arrête le moteur et on affiche un message d'erreur
-        Logger::Log("Défaut matériel VESC/Encodeur, code = " + String(_vesc.data.error));
-        Stop();
-        return false; // Signale un défaut critique au main
+    if (_vesc.data.error != 0) {
+        Logger::Log("ERREUR CRITIQUE : Défaut matériel VESC/Encodeur (ID: " + String(_can_id) + "), code = " + String(_vesc.data.error));
+        ArretSecurite();
+        return false;
     }
-    return true; // Aucun problème détecté
-
-
-    
+    if (!VerifierCoherenceEncodeur()) {
+        ArretSecurite();
+        return false;
+    }
+    return true;
 }
+
 bool MoteurBrushless::VerifierCoherenceEncodeur() {
     float posActuelle = _vesc.data.pidPos; 
 

@@ -2,21 +2,31 @@
 
 #include "logger.h"
 
-std::atomic_flag Logger::disponible = ATOMIC_FLAG_INIT; // token pour éviter que les messages de log de différents cores s'entremêlent et deviennent illisibles
+std::atomic_flag Logger::disponible = ATOMIC_FLAG_INIT;
+volatile bool Logger::_actif = true; // Activé par défaut au démarrage, piloté ensuite par config.cpp / Web
 
-void Logger::Log(const String &message)
-{
-  while (disponible.test_and_set()) // essaye de prendre le token, si il est déjà pris, attend et réessaie
-  {
-    yield();
-  }
+void Logger::SetActif(bool actif) {
+    _actif = actif;
+}
 
-  int coreID = xPortGetCoreID(); // récupère l'id du core sur lequel l'action est effectuée
+bool Logger::EstActif() {
+    return _actif;
+}
 
-  Serial.print("[Core ");
-  Serial.print(coreID);
-  Serial.print("] ");
-  Serial.println(message);
+void Logger::Log(const String &message) {
+    if (!_actif) {
+        return; // Sortie immédiate : aucun blocage UART si les logs sont désactivés
+    }
 
-  disponible.clear(); // rend le token
+    while (disponible.test_and_set()) {
+        yield();
+    }
+
+    int coreID = xPortGetCoreID();
+    Serial.print("[Core ");
+    Serial.print(coreID);
+    Serial.print("] ");
+    Serial.println(message);
+
+    disponible.clear();
 }

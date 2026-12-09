@@ -5,9 +5,12 @@
 #include <Arduino.h>
 
 class Logger {
-    private:
-        static std::atomic_flag disponible; // Indique si le logger est disponible pour écrire un message, pour éviter les conflits d'écriture
+public:
+    static void Log(const String &message);
+    static void SetActif(bool actif);   // Active ou désactive tous les logs du projet
+    static bool EstActif();             // Retourne true si les logs sont activés, false sinon
 
-    public:
-        static void Log(const String &message); // Méthode statique pour enregistrer un message
+private:
+    static std::atomic_flag disponible;
+    static volatile bool _actif;
 };

@@ -1,5 +1,3 @@
-//TODO: Modifier pour éviter de répéter la définition des pins dans config.cpp et config.h, jsp comment
-
 //Fichier de configuration pour la déclaration des constantes utilisées dans le projet.
 //Convention : toutes les constantes dans ce fichier sont écrites en minuscules 
 
@@ -14,6 +12,7 @@ extern const int RPM_ARRIERE_moteur; // vitesse de rotation arrière du moteur
 extern const float FACTEUR_ASSISTANCE; // Paramètres de l'assistance (à régler empiriquement)
 extern const float ZONE_MORTE;      // Courant minimum en Ampères avant que le moteur ne bouge (zone morte)
 extern const float DELTA_MAX_ANGLE; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
+extern bool logs_actifs; // Active ou désactive tous les logs du projet 
 #pragma endregion
 
 #pragma region Sécurité thermique des moteurs
