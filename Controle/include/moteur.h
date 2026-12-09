@@ -15,26 +15,40 @@ enum EtatThermique : uint8_t {
     THERMIQUE_CRITIQUE = 2  // Température >= TEMP_CRITIQUE_MOTEUR  arrêt des moteurs qui sont verrouillés jusqu'à TEMP_REARMEMENT_MOTEUR
 };
 
+struct ConfigMoteur {
+    int8_t sensMoteur;         // +1 (droite) ou -1 (gauche)
+    float offsetZeroDeg;       // Angle brut VESC bras vertical vers le bas (0° réel)
+    float angleMinDeg;         // Butée basse anatomique
+    float angleMaxDeg;         // Butée haute anatomique
+    float courantMax;          // Limite de sécurité en Ampères
+    float kGraviteBras;        // Courant (A) pour porter le bras seul à 90°
+    float kGraviteCharge;      // Courant additionnel par kg (A/kg) à 90°
+    float kp;                  // Gain P (A / degré)
+    float kd;                  // Gain D (A / (degré/s))
+    float kpButee;             // Raideur de la butée virtuelle (A / degré)
+    float zoneMorte;           // Seuil minimal capteur externe
+    float facteurAssistance;   // Gain d'amplification de l'effort
+};
+
 class MoteurBrushless {
     public:
-        MoteurBrushless(int can_id); //Iniialisation du moteur avec son ID CAN
+        MoteurBrushless(int can_id, const ConfigMoteur& config);//Iniialisation du moteur avec son ID CAN
         void Init(); // Initialisation de la communication série avec le VESC (Serial2)
-        void Turn(bool senshoraire = true); // Tourne le moteur dans le sens horaire ou antihoraire selon la position actuelle du moteur et les limites définies
         void Stop(); // Arrête le moteur et affiche la position actuelle du moteur
-        int Position(); // Retourne la position actuelle du moteur en degrés
-        void SetPosition(float deg); // Régler la position du moteur à une valeur spécifique en degrés
-        void setPosition(float pos, uint8_t canId); // Régler la position du moteur à une valeur spécifique en degrés, avec un ID CAN pour les commandes relayées
+        void CompenserGravite(float masseChargeKg = 0.0f);
+        void MaintenirPosition(float angleCibleDeg, float masseChargeKg = 0.0f);
+        float Position() const; // Retourne la position actuelle du moteur en degrés
+        void SetCurrent(float courantAnatomique);
         void PrintData(); // Affiche les données actuelles du moteur (position, RPM, température, etc.)
-        void FollowMvt();
+        void FollowMvt(float effortExterne, float masseChargeKg = 0.0f);
+        float CalculerCourantButee(float posActuelle) const;
         bool Actualiser(); //Fonction pour actualiser les données de l'encodeur une seule fois par boucle et stopper si aucune information
-        bool AngleVerification(bool inverseSymetrie); // Vérifie si l'angle du moteur est dans les limites définies, retourne true si l'angle a été modifié, false si il était déjà dans les limites
         float GetTempMotor() const { // Température du moteur, ou température simulée si le mode test est activé pour ce moteur (cf. config.cpp)
             if (TEMP_SIMULEE_MOTEUR >= 0.0f && _can_id == CAN_ID_TEMP_SIMULEE) return TEMP_SIMULEE_MOTEUR;
             return _vesc.data.tempMotor;
         }
         float GetVoltage() const { return _vesc.data.inpVoltage; }
-        float GetPosition() const { return _vesc.data.pidPos; }
-        float GetRpm() const { return _vesc.data.rpm; }
+        float GetPosition() const { return Position(); }        float GetRpm() const { return _vesc.data.rpm; }
         float GetCurrent() const { return _vesc.data.avgMotorCurrent; }
         float EstimerChargeKg(float brasDeLevierMetres = 0.35f, float kt = 0.1f) const; // Estimation de la charge portée en kg
         bool VerifierCoherenceEncodeur(); // Vérifie la cohérence de l'encodeur en comparant la position actuelle avec la position précédente et la variation maximale autorisée (DELTA_MAX_ANGLE)
@@ -49,4 +63,7 @@ class MoteurBrushless {
         float _dernierePosition = 0.0f;   // Dernière position connue du moteur pour vérifier la cohérence de l'encodeur
         bool _positionInitialisee = false;  //vérifie si il existe une dernière position connue du moteur 
         EtatThermique _etatThermique = THERMIQUE_NORMAL; // Dernier état thermique calculé par VerifierTemperature()
+        ConfigMoteur _config;
+       float _anglePrecedent = 0.0f;
+       unsigned long _dernierTempsMs = 0;
 };

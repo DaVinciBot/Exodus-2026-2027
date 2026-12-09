@@ -2,130 +2,115 @@
 // Pour empécher l'encodeur de donner des fausses valeurs dangereuses, on peut créer une fonction qui vérifie qu'à chaque boucle, l'angle du moteur de varie que d'une quatité maximale définie par rapport à la dernière boucle (si l'encodeur bouge mais n'est pas débranché, il va d'un coup donner une valeur d'angle possible mais incohérente par rapport à la valeur précédente)
 #include "moteur.h"
 
-MoteurBrushless::MoteurBrushless(int can_id) : _can_id(can_id) {
+MoteurBrushless::MoteurBrushless(int can_id, const ConfigMoteur& config)
+    : _can_id(can_id), _config(config) {
     // Le constructeur ne fait aucune opération matérielle avant setup()
 }
 
 void MoteurBrushless::Init() {
     _vesc.setSerialPort(&Serial2);
     _vesc.setDebugPort(&Serial);
+    _dernierTempsMs = millis();
     Logger::Log("Communication série pour le VESC " + String(_can_id) + " prête sur RXD2: " + String(RXD2) + " et TXD2: " + String(TXD2));
 }
 
-void MoteurBrushless::Turn(bool senshoraire) { // Tourne le moteur dans le sens horaire ou antihoraire selon la position actuelle du moteur et les limites définies
-    if (senshoraire) {
-        _vesc.setRPM(RPM_AVANT_moteur, _can_id);
-    } else if(MoteurBrushless::Position() < degmax_moteur) {
-        _vesc.setRPM(RPM_ARRIERE_moteur, _can_id);
-    }
-    if (Logger::EstActif()) {
-        Logger::Log(String(_vesc.data.pidPos));
-    }
-}
-
 void MoteurBrushless::Stop() {
-    _vesc.setRPM(0, _can_id);
+    _vesc.setCurrent(0.0f, _can_id); //on met le courant à 0 pr arreter
     if (Logger::EstActif()) {
-        Logger::Log("Arrêt du moteur (ID " + String(_can_id) + "). Position: " + String(_vesc.data.pidPos));
+        Logger::Log("Arrêt libre du moteur (ID " + String(_can_id) + "). Angle: " + String(Position(), 1) + "°");
     }
 }
 
-int MoteurBrushless::Position() { // Retourne la position actuelle du moteur en degrés
-    return _vesc.data.pidPos;
+float MoteurBrushless::Position() const { // Retourne l'angle anatomique en degrés (0° = bras vertical vers le bas)
+                                          // parce que l'angle mesuré n'est pas que l'angle du bras, mais aussi celui du corps
+    float brut = _vesc.data.pidPos - _config.offsetZeroDeg;//on regarde la position du vesc et on lui enelve l'offset
+
+    while (brut > 180.0f) brut -= 360.0f;
+    while (brut < -180.0f) brut += 360.0f;
+
+    return brut * _config.sensMoteur;
 }
 
-void MoteurBrushless::SetPosition(float deg) { // Régler la position du moteur à une valeur spécifique en degrés
-    return setPosition(deg, 0);
-}
 
-void MoteurBrushless::setPosition(float pos, uint8_t canId) { // Régler la position du moteur à une valeur spécifique en degrés, avec un ID CAN pour les commandes relayées
-    int32_t index = 0;
-    int payloadSize = (canId == 0 ? 5 : 7); // Taille de la charge utile : 5 octets pour une commande directe, 7 octets pour une commande relayée via CAN
-    uint8_t payload[payloadSize];
-
-    if (canId != 0) {
-        payload[index++] = COMM_FORWARD_CAN;  // Demande à relayer via CAN
-        payload[index++] = canId;             // ID du VESC destinataire sur le bus CAN
+float MoteurBrushless::CalculerCourantButee(float posActuelle) const { // Remplace AngleVerification()
+    if (posActuelle < _config.angleMinDeg) {
+        float depassement = _config.angleMinDeg - posActuelle;
+        return _config.kpButee * depassement;
     }
-
-    payload[index++] = COMM_SET_POS;          // Commande pour régler la position
-    buffer_append_int32(payload, (int32_t)(pos * 1000000.0), &index); // Position encodée
-
-    _vesc.packSendPayload(payload, payloadSize);    // Envoie via UART
+    if (posActuelle > _config.angleMaxDeg) {
+        float depassement = _config.angleMaxDeg - posActuelle;
+        return _config.kpButee * depassement;
+    }
+    return 0.0f;
 }
+
+
+
+void MoteurBrushless::SetCurrent(float courantAnatomique) {
+    float posActuelle = Position();
+    float courantButee = CalculerCourantButee(posActuelle);
+    float courantTotal = constrain(courantAnatomique + courantButee, -_config.courantMax, _config.courantMax);
+
+    float courantMoteur = courantTotal * _config.sensMoteur;
+    _vesc.setCurrent(courantMoteur, _can_id);
+}
+
+void MoteurBrushless::CompenserGravite(float masseChargeKg) { // Mode qui compense seulement les poids
+    float angleRad = Position() * DEG_TO_RAD;
+    float courantGravite = (_config.kGraviteBras + _config.kGraviteCharge * masseChargeKg) * sinf(angleRad);
+    SetCurrent(courantGravite);
+}
+
+void MoteurBrushless::MaintenirPosition(float angleCibleDeg, float masseChargeKg) { // Remplace SetPosition()
+    angleCibleDeg = constrain(angleCibleDeg, _config.angleMinDeg, _config.angleMaxDeg);
+
+    unsigned long maintenantMs = millis();
+    float dt = (maintenantMs - _dernierTempsMs) / 1000.0f;
+    _dernierTempsMs = maintenantMs;
+    if (dt <= 0.0001f || dt > 0.1f) dt = 0.01f;  
+
+    float angleActuel = Position();
+    float vitesseAngulaire = (angleActuel - _anglePrecedent) / dt;
+    _anglePrecedent = angleActuel;
+
+    float angleRad = angleActuel * DEG_TO_RAD;
+    float courantGravite = (_config.kGraviteBras + _config.kGraviteCharge * masseChargeKg) * sinf(angleRad);
+
+    float erreur = angleCibleDeg - angleActuel;
+    float courantPD = (_config.kp * erreur) - (_config.kd * vitesseAngulaire);
+
+    SetCurrent(courantGravite + courantPD);
+}
+
 
 void MoteurBrushless::PrintData() { // Affiche les données actuelles du moteur (position, RPM, température, etc.)
-    if (Logger::EstActif()) {
-        Logger::Log("Position actuelle du moteur: " + String(_vesc.data.pidPos));
-        Logger::Log("RPM actuel du moteur: " + String(_vesc.data.rpm));
-        Logger::Log("Température du moteur: " + String(_vesc.data.tempMotor));
-    }
+    Logger::Log("Position actuelle du moteur: " + String(_vesc.data.pidPos));
+    Logger::Log("RPM actuel du moteur: " + String(_vesc.data.rpm));
+    Logger::Log("Température du moteur: " + String(_vesc.data.tempMotor));
     _vesc.printVescValues();
 }
 
-void MoteurBrushless::FollowMvt() { // Fonction pour faire suivre le mouvement du bras par le moteur  en utilisant les données de position et d'effort du VESC
-
-    float effort = _vesc.data.avgMotorCurrent; 
-    float angle = _vesc.data.pidPos;
-        
-    if (abs(effort) > ZONE_MORTE) {
-
-        angle += (effort * FACTEUR_ASSISTANCE);
-        SetPosition(angle);
-        if (Logger::EstActif()) {
-            Logger::Log("Effort: "+String(effort)+" | Cible: "+String(angle));
-        }
-    } else {
-        if (Logger::EstActif()) {
-            Logger::Log("Effort: "+String(effort)+" | Zone Morte");
-        }
-    }
-  
-
-}
 
 float MoteurBrushless::EstimerChargeKg(float brasDeLevierMetres, float kt) const {
     // Couple moteur Tau = Kt * I (en N.m)
     // Force F = Tau / L (en N)
     // Masse = F / g (en kg), avec g ≈ 9.81 m/s²
     if (brasDeLevierMetres <= 0.001f) return 0.0f;
+
+    float sinAngle = fabsf(sinf(Position() * DEG_TO_RAD));
+    if (sinAngle < 0.15f) return 0.0f; // Bras quasi vertical (< 8.6°) : calcul non significatif
+
     float courant = fabsf(_vesc.data.avgMotorCurrent);
     float couple = courant * kt; // N.m
-    float chargeKg = couple / (brasDeLevierMetres * 9.81f); //Pour l'instant mis en cte, a changer si nécéssaire
+    float chargeKg = couple / (brasDeLevierMetres * 9.81f * sinAngle); //Pour l'instant mis en cte, a changer si nécéssaire
     return chargeKg;
-}
-
-
-bool MoteurBrushless::AngleVerification(bool inverseSymetrie) {
-    int posActuelle = Position();
-
-    if (posActuelle < degmin_moteur) {// Si on est sous le min, on veut tourner pour augmenter l'angle
-        if(inverseSymetrie == false){
-            Turn(false); 
-        } 
-        else {
-            Turn(true);
-        }
-        return true;
-    } 
-    else if (posActuelle > degmax_moteur) {// Si on est au-dessus du max, on veut tourner pour diminuer l'angle
-        if(inverseSymetrie == false){
-            Turn(true);
-        } 
-        else {
-            Turn(false);
-        }
-        return true;
-    } 
-    return false;
-    
 }
 
 bool MoteurBrushless::Actualiser() {
     if (!_vesc.getVescValues(_can_id)) {
         Logger::Log("ERREUR CRITIQUE : Perte de communication VESC (ID: " + String(_can_id) + ")");
         ArretSecurite();
-        return false; 
+        return false;
     }
     if (_vesc.data.error != 0) {
         Logger::Log("ERREUR CRITIQUE : Défaut matériel VESC/Encodeur (ID: " + String(_can_id) + "), code = " + String(_vesc.data.error));
@@ -140,18 +125,21 @@ bool MoteurBrushless::Actualiser() {
 }
 
 bool MoteurBrushless::VerifierCoherenceEncodeur() {
-    float posActuelle = _vesc.data.pidPos; 
+    float posActuelle = _vesc.data.pidPos;
 
     if (!_positionInitialisee) {
         _dernierePosition = posActuelle;
+        _anglePrecedent = Position();
         _positionInitialisee = true;
         return true;
     }
 
-    float variation = abs(posActuelle - _dernierePosition);
+    float variation = posActuelle - _dernierePosition;
+    while (variation > 180.0f) variation -= 360.0f;
+    while (variation < -180.0f) variation += 360.0f;
 
     if (variation > DELTA_MAX_ANGLE) {
-        Logger::Log("ERREUR  : Saut d'angle encodeur sur VESC " + String(_can_id) +
+        Logger::Log("ERREUR  : Saut d'angle encodeur sur VESC " + String(_can_id) + 
                     " (" + String(_dernierePosition) + "° -> " + String(posActuelle) + "°)");
         return false;
     }
