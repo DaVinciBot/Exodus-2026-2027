@@ -9,8 +9,6 @@
 #include <WebServer.h>
 #include <LittleFS.h>
 #include "config.h"
-#include <WiFi.h>
-#include <WebServer.h>
 
 struct TelemetrieMoteur {
     float tempMotor;
