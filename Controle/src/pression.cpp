@@ -8,7 +8,9 @@ Pression::Pression(int pin) : _pin(pin) { // Initialisation du capteur de pressi
 
 bool Pression::capteurDetecte() { // Détecte si une pression est appliquée en comparant la valeur lue du capteur à une sensibilité définie
     int valeur = ValeurCapteur();
-    Logger::Log("Valeur du capteur de pression sur pin " + String(_pin) + ": " + String(valeur));
+    if (Logger::EstActif()) {
+        Logger::Log("Valeur du capteur de pression sur pin " + String(_pin) + ": " + String(valeur));
+    }
     if (valeur > _sensibilite_capteur_force) {
         return true; // Pression détectée
     } else {

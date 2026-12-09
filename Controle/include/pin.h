@@ -1,4 +1,3 @@
-//TODO: modifier pour éviter de répéter la définition des pins dans pin.cpp et pin.h, jsp comment
 //Convention : toutes les constantes dans ce fichier sont écrites en majuscules 
 
 #pragma once

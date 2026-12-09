@@ -13,13 +13,14 @@ void MoteurBrushless::Init() {
 }
 
 void MoteurBrushless::Turn(bool senshoraire) { // Tourne le moteur dans le sens horaire ou antihoraire selon la position actuelle du moteur et les limites définies
-    _vesc.getVescValues();
     if (senshoraire) {
         _vesc.setRPM(RPM_AVANT_moteur, _can_id);
     } else if(MoteurBrushless::Position() < degmax_moteur) {
         _vesc.setRPM(RPM_ARRIERE_moteur, _can_id);
     }
-    Logger::Log(String(_vesc.data.pidPos));
+    if (Logger::EstActif()) {
+        Logger::Log(String(_vesc.data.pidPos));
+    }
 }
 
 void MoteurBrushless::Stop() {
@@ -54,9 +55,11 @@ void MoteurBrushless::setPosition(float pos, uint8_t canId) { // Régler la posi
 }
 
 void MoteurBrushless::PrintData() { // Affiche les données actuelles du moteur (position, RPM, température, etc.)
-    Logger::Log("Position actuelle du moteur: " + String(_vesc.data.pidPos));
-    Logger::Log("RPM actuel du moteur: " + String(_vesc.data.rpm));
-    Logger::Log("Température du moteur: " + String(_vesc.data.tempMotor));
+    if (Logger::EstActif()) {
+        Logger::Log("Position actuelle du moteur: " + String(_vesc.data.pidPos));
+        Logger::Log("RPM actuel du moteur: " + String(_vesc.data.rpm));
+        Logger::Log("Température du moteur: " + String(_vesc.data.tempMotor));
+    }
     _vesc.printVescValues();
 }
 
@@ -69,9 +72,13 @@ void MoteurBrushless::FollowMvt() { // Fonction pour faire suivre le mouvement d
 
         angle += (effort * FACTEUR_ASSISTANCE);
         SetPosition(angle);
-        Logger::Log("Effort: "+String(effort)+" | Cible: "+String(angle));
+        if (Logger::EstActif()) {
+            Logger::Log("Effort: "+String(effort)+" | Cible: "+String(angle));
+        }
     } else {
-        Logger::Log("Effort: "+String(effort)+" | Zone Morte");
+        if (Logger::EstActif()) {
+            Logger::Log("Effort: "+String(effort)+" | Zone Morte");
+        }
     }
   
 
@@ -144,7 +151,7 @@ bool MoteurBrushless::VerifierCoherenceEncodeur() {
     float variation = abs(posActuelle - _dernierePosition);
 
     if (variation > DELTA_MAX_ANGLE) {
-        Logger::Log("ERREUR  : Saut d'angle encodeur sur VESC " + String(_can_id) + 
+        Logger::Log("ERREUR  : Saut d'angle encodeur sur VESC " + String(_can_id) +
                     " (" + String(_dernierePosition) + "° -> " + String(posActuelle) + "°)");
         return false;
     }
