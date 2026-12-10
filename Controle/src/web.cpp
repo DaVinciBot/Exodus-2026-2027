@@ -3,7 +3,7 @@
 #include "web.h"
 #include "securite.h"
 
-static TelemetrieMoteur g_telemetrie = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0.0f, 0};
+static TelemetrieMoteur g_telemetrie = {}; 
 static portMUX_TYPE g_telemetrieMux = portMUX_INITIALIZER_UNLOCKED;
 
 void setTelemetrieMoteur(const TelemetrieMoteur& data) {

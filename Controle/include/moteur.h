@@ -7,9 +7,8 @@
 #include "logger.h"
 #include "VescUart.h"
 #include <Arduino.h>
-
 // État thermique d'un moteur, les valeurs sont envoyées telles quelles au site
-enum EtatThermique : uint8_t {
+enum EtatThermique : uint8_t { 
     THERMIQUE_NORMAL = 0,   // Température normale
     THERMIQUE_ALERTE = 1,   // Température >= TEMP_ALERTE_MOTEUR = alerte sur le site
     THERMIQUE_CRITIQUE = 2  // Température >= TEMP_CRITIQUE_MOTEUR  arrêt des moteurs qui sont verrouillés jusqu'à TEMP_REARMEMENT_MOTEUR
@@ -40,7 +39,6 @@ class MoteurBrushless {
         float Position() const; // Retourne la position actuelle du moteur en degrés
         void SetCurrent(float courantAnatomique);
         void PrintData(); // Affiche les données actuelles du moteur (position, RPM, température, etc.)
-        void FollowMvt(float effortExterne, float masseChargeKg = 0.0f);
         float CalculerCourantButee(float posActuelle) const;
         bool Actualiser(); //Fonction pour actualiser les données de l'encodeur une seule fois par boucle et stopper si aucune information
         float GetTempMotor() const { // Température du moteur, ou température simulée si le mode test est activé pour ce moteur (cf. config.cpp)
@@ -56,6 +54,8 @@ class MoteurBrushless {
         EtatThermique VerifierTemperature(); // Met à jour et retourne l'état thermique du moteur à partir de tempMotor (à appeler après Actualiser())
         EtatThermique GetEtatThermique() const { return _etatThermique; }
         void ArretSecurite(); // Coupe le couple du moteur (SET_CURRENT à 0 A) : le moteur devient libre et ne chauffe plus
+        float GetTempMosfet() const { return _vesc.data.tempMosfet; }
+        void ReinitialiserEncodeur() { _positionInitialisee = false; }
         
     private:
         VescUart _vesc; // Instance de la classe VescUart pour communiquer avec le VESC

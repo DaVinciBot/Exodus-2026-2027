@@ -10,4 +10,6 @@ const int PIN_PRESSION_BRAS_DROIT_BAS = 33; // Pin pour le capteur de pression d
 #pragma region definition variables drivers VESC
 const int RXD2 = 16; // pins pour la communication avec les VESCs
 const int TXD2 = 17; // pins pour la communication avec les VESCs
+const int PIN_I2C_SDA = 21; // Pin pour la ligne SDA du bus I2C
+const int PIN_I2C_SCL = 22; // Pin pour la ligne SCL du bus I2C
 #pragma endregion

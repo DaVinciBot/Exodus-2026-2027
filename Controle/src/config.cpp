@@ -1,5 +1,3 @@
-//TODO: Modifier pour éviter de répéter la définition des pins dans config.cpp et config.h, jsp comment
-
 //Fichier de configuration pour la définition des constantes utilisées dans le projet.
 
 #include "config.h"
@@ -11,7 +9,7 @@ bool logs_actifs = true; // Active ou désactive tous les logs du projet
 #pragma region Paramètres Controle des capteurs et moteurs
 bool mode_libre = false; // par défaut en mode libre
 const int sensibilite_capteur_force = 25; // sensibilité des capteurs de force
-const float DELTA_MAX_ANGLE = 15.0f; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
+const float DELTA_MAX_ANGLE = 25.0f; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
 #pragma endregion
 
 #pragma region Sécurité thermique des moteurs

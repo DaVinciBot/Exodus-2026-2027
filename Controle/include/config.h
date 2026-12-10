@@ -6,12 +6,6 @@
 #pragma region Paramètres Controle des capteurs et moteurs
 extern bool mode_libre; // par défaut en mode libre
 extern const int sensibilite_capteur_force; // sensibilité des capteurs de force
-extern const int degmin_moteur; // degré minimum de la position du moteur
-extern const int degmax_moteur; // degré maximum de la position du moteur
-extern const int RPM_AVANT_moteur; // vitesse de rotation avant du moteur
-extern const int RPM_ARRIERE_moteur; // vitesse de rotation arrière du moteur
-extern const float FACTEUR_ASSISTANCE; // Paramètres de l'assistance (à régler empiriquement)
-extern const float ZONE_MORTE;      // Courant minimum en Ampères avant que le moteur ne bouge (zone morte)
 extern const float DELTA_MAX_ANGLE; // Variation maximale de l'angle du moteur entre deux mesures consécutives (en degrés)
 extern bool logs_actifs; // Active ou désactive tous les logs du projet 
 #pragma endregion

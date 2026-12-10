@@ -227,5 +227,79 @@ float Securite::DistanceAngulaire(float a, float b) {
     float ecart = fmodf(fabsf(a - b), 360.0f);
     return (ecart > 180.0f) ? 360.0f - ecart : ecart; // ex : 359° et 1° -> 2° (et non 358°)
 }
+bool Securite::VerifierSysteme(MoteurBrushless* const moteurs[], uint8_t nbMoteurs, BilanSecurite& bilan) {
+    if (nbMoteurs > SECU_NB_MOTEURS_MAX) {
+        nbMoteurs = SECU_NB_MOTEURS_MAX;
+    }
+
+    bilan.etatThermique = THERMIQUE_NORMAL;
+    bilan.tempMax = -1000.0f;
+    bilan.moteurLePlusChaud = 0;
+    EtatThermique etatMosfetMax = THERMIQUE_NORMAL;
+
+    // 1. Actualisation et contrôle de santé de chaque moteur
+    for (uint8_t i = 0; i < nbMoteurs; i++) {
+        MoteurBrushless* moteur = moteurs[i];
+
+        if (!moteur->Actualiser()) {
+            // Si le défaut est confirmé, on coupe immédiatement TOUS les moteurs
+            if (EstVerrouille()) {
+                for (uint8_t j = 0; j < nbMoteurs; j++) {
+                    moteurs[j]->ArretSecurite();
+                }
+            }
+            return false;
+        }
+
+        // Température moteur
+        bilan.etatThermique = max(bilan.etatThermique, moteur->VerifierTemperature());
+        if (moteur->GetTempMotor() > bilan.tempMax) {
+            bilan.tempMax = moteur->GetTempMotor();
+            bilan.moteurLePlusChaud = i;
+        }
+
+        // Température MOSFET du variateur VESC
+        EtatThermique etatMosfet = VerifierMosfet(i, moteur->GetTempMosfet());
+        etatMosfetMax = max(etatMosfetMax, etatMosfet);
+        if (etatMosfet == THERMIQUE_CRITIQUE) {
+            Declencher(DEFAUT_SURCHAUFFE_MOSFET, i);
+        }
+    }
+
+    // 2. Surveillance batterie principale (filtrée sur DUREE_BATTERIE_CRITIQUE_MS)
+    EtatBatterie etatBatterie = BATTERIE_ABSENTE;
+    if (nbMoteurs > 0) {
+        etatBatterie = SurveillerBatterie(moteurs[0]->GetVoltage());
+        if (etatBatterie == BATTERIE_CRITIQUE) {
+            Declencher(DEFAUT_BATTERIE);
+        }
+    }
+
+    // 3. Surchauffe critique moteur
+    if (bilan.etatThermique == THERMIQUE_CRITIQUE) {
+        Declencher(DEFAUT_SURCHAUFFE_MOTEUR, bilan.moteurLePlusChaud);
+    }
+
+    // 4. Traitement d'une demande de réarmement depuis le site (/reset)
+    bool conditionsOk = (bilan.etatThermique != THERMIQUE_CRITIQUE) &&
+                        (etatMosfetMax != THERMIQUE_CRITIQUE) &&
+                        (etatBatterie != BATTERIE_CRITIQUE);
+
+    if (TraiterDemandeReset(conditionsOk)) {
+        for (uint8_t i = 0; i < nbMoteurs; i++) {
+            moteurs[i]->ReinitialiserEncodeur(); // Évite un faux saut d'angle si le bras a été bougé à la main
+        }
+    }
+
+    // 5. Verrou global : maintient les moteurs coupés tant qu'un humain n'a pas réarmé
+    if (EstVerrouille()) {
+        for (uint8_t i = 0; i < nbMoteurs; i++) {
+            moteurs[i]->ArretSecurite();
+        }
+        return false;
+    }
+
+    return true;
+}
 
 #pragma endregion

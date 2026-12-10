@@ -1,6 +1,7 @@
 // Fichier pour implémenter les fonctions de la classe MoteurBrushless déclarée dans moteur.h, pour pouvoir controller et avoir un retour d'information sur les moteurs brushless.
 // Pour empécher l'encodeur de donner des fausses valeurs dangereuses, on peut créer une fonction qui vérifie qu'à chaque boucle, l'angle du moteur de varie que d'une quatité maximale définie par rapport à la dernière boucle (si l'encodeur bouge mais n'est pas débranché, il va d'un coup donner une valeur d'angle possible mais incohérente par rapport à la valeur précédente)
 #include "moteur.h"
+#include "securite.h"
 
 MoteurBrushless::MoteurBrushless(int can_id, const ConfigMoteur& config)
     : _can_id(can_id), _config(config) {
@@ -21,7 +22,7 @@ void MoteurBrushless::Stop() {
     }
 }
 
-float MoteurBrushless::Position() const { // Retourne l'angle anatomique en degrés (0° = bras vertical vers le bas)
+float MoteurBrushless::Position() const { // Retourne l'angle anatomique relatif de l'articulation en degrés (0° = bras vertical vers le bas)
                                           // parce que l'angle mesuré n'est pas que l'angle du bras, mais aussi celui du corps
     float brut = _vesc.data.pidPos - _config.offsetZeroDeg;//on regarde la position du vesc et on lui enelve l'offset
 
@@ -32,22 +33,35 @@ float MoteurBrushless::Position() const { // Retourne l'angle anatomique en degr
 }
 
 
-float MoteurBrushless::CalculerCourantButee(float posActuelle) const { // Remplace AngleVerification()
+float MoteurBrushless::CalculerCourantButee(float posActuelle) const {
     if (posActuelle < _config.angleMinDeg) {
         float depassement = _config.angleMinDeg - posActuelle;
-        return _config.kpButee * depassement;
+        return _config.kpButee * depassement;  // Courant positif : ramène le bras vers le haut
     }
     if (posActuelle > _config.angleMaxDeg) {
-        float depassement = _config.angleMaxDeg - posActuelle;
-        return _config.kpButee * depassement;
+        float depassement = posActuelle - _config.angleMaxDeg;
+        return -_config.kpButee * depassement; // Courant négatif : ramène le bras vers le bas
     }
     return 0.0f;
 }
 
-
-
 void MoteurBrushless::SetCurrent(float courantAnatomique) {
     float posActuelle = Position();
+
+    // 1. Butée dure de sécurité : verrouillage immédiat si dépassement > 5° hors plage anatomique
+    if (posActuelle < (_config.angleMinDeg - 5.0f) || posActuelle > (_config.angleMaxDeg + 5.0f)) {
+        Logger::Log("ERREUR CRITIQUE : Dépassement butée moteur ID " + String(_can_id) + " (" + String(posActuelle, 1) + "°)");
+        ArretSecurite();
+        Securite::Declencher(DEFAUT_BUTEE, _can_id);
+        return;
+    }
+
+    // 2. En zone de butée douce, bloque toute consigne qui pousserait vers l'extérieur
+    if ((posActuelle <= _config.angleMinDeg && courantAnatomique < 0.0f) ||
+        (posActuelle >= _config.angleMaxDeg && courantAnatomique > 0.0f)) {
+        courantAnatomique = 0.0f;
+    }
+
     float courantButee = CalculerCourantButee(posActuelle);
     float courantTotal = constrain(courantAnatomique + courantButee, -_config.courantMax, _config.courantMax);
 
@@ -107,20 +121,31 @@ float MoteurBrushless::EstimerChargeKg(float brasDeLevierMetres, float kt) const
 }
 
 bool MoteurBrushless::Actualiser() {
-    if (!_vesc.getVescValues(_can_id)) {
-        Logger::Log("ERREUR CRITIQUE : Perte de communication VESC (ID: " + String(_can_id) + ")");
-        ArretSecurite();
+    bool commOk = _vesc.getVescValues(_can_id);
+
+    // Tolère jusqu'à ECHECS_COMM_MAX (3) pertes de trame consécutives avant de verrouiller
+    if (!commOk) {
+        if (Securite::SignalerComm(_can_id, false)) {
+            ArretSecurite();
+            Securite::Declencher(DEFAUT_COMM_VESC, _can_id);
+        }
         return false;
     }
+    Securite::SignalerComm(_can_id, true);
+
     if (_vesc.data.error != 0) {
         Logger::Log("ERREUR CRITIQUE : Défaut matériel VESC/Encodeur (ID: " + String(_can_id) + "), code = " + String(_vesc.data.error));
         ArretSecurite();
+        Securite::Declencher(DEFAUT_VESC, _can_id);
         return false;
     }
+
     if (!VerifierCoherenceEncodeur()) {
         ArretSecurite();
+        Securite::Declencher(DEFAUT_ENCODEUR, _can_id);
         return false;
     }
+
     return true;
 }
 
@@ -129,17 +154,15 @@ bool MoteurBrushless::VerifierCoherenceEncodeur() {
 
     if (!_positionInitialisee) {
         _dernierePosition = posActuelle;
-        _anglePrecedent = Position();
         _positionInitialisee = true;
         return true;
     }
 
-    float variation = posActuelle - _dernierePosition;
-    while (variation > 180.0f) variation -= 360.0f;
-    while (variation < -180.0f) variation += 360.0f;
+    // Distance angulaire circulaire minimale (gère le passage 359° -> 0°)
+    float variation = Securite::DistanceAngulaire(posActuelle, _dernierePosition);
 
     if (variation > DELTA_MAX_ANGLE) {
-        Logger::Log("ERREUR  : Saut d'angle encodeur sur VESC " + String(_can_id) + 
+        Logger::Log("ERREUR : Saut d'angle encodeur sur VESC " + String(_can_id) +
                     " (" + String(_dernierePosition) + "° -> " + String(posActuelle) + "°)");
         return false;
     }

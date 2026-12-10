@@ -31,6 +31,14 @@ enum EtatBatterie : uint8_t {
     BATTERIE_ABSENTE = 3    // Tension < TENSION_MIN_BATTERIE_PRESENTE (alimentation USB seule)
 };
 
+
+
+struct BilanSecurite {
+    EtatThermique etatThermique = THERMIQUE_NORMAL;
+    float tempMax = -1000.0f;
+    uint8_t moteurLePlusChaud = 0;
+};
+
 class Securite {
     public:
         // --- Démarrage ---
@@ -54,7 +62,9 @@ class Securite {
         static EtatBatterie SurveillerBatterie(float tension);
         static uint8_t PourcentageBatterie(float tension); // 0 à 100 %
         static float DistanceAngulaire(float a, float b);  // Écart minimal entre deux angles en degrés (gère le passage 359° -> 0°)
+        static bool VerifierSysteme(MoteurBrushless* const moteurs[], uint8_t nbMoteurs, BilanSecurite& bilan);
 
+// À ajouter dans class Securite (section public:) :
     private:
         static portMUX_TYPE _mux;                 // Protège les variables partagées entre les deux cœurs
         static volatile bool _verrouille;

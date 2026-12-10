@@ -11,4 +11,6 @@ extern const int PIN_PRESSION_BRAS_DROIT_BAS; // Pin pour le capteur de pression
 #pragma region definition variables drivers VESC
 extern const int RXD2; // pins pour la communication avec les VESCs
 extern const int TXD2; // pins pour la communication avec les VESCs
+extern const int PIN_I2C_SDA; // Pin pour la ligne SDA du bus I2C
+extern const int PIN_I2C_SCL; // Pin pour la ligne SCL du bus I2C
 #pragma endregion
