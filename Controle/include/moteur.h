@@ -34,20 +34,21 @@ class MoteurBrushless {
         MoteurBrushless(int can_id, const ConfigMoteur& config);//Iniialisation du moteur avec son ID CAN
         void Init(); // Initialisation de la communication série avec le VESC (Serial2)
         void Stop(); // Arrête le moteur et affiche la position actuelle du moteur
-        void CompenserGravite(float masseChargeKg = 0.0f);
-        void MaintenirPosition(float angleCibleDeg, float masseChargeKg = 0.0f);
+        void CompenserGravite(float masseChargeKg = 0.0f);// Mode qui compense seulement les poids
+        void MaintenirPosition(float angleCibleDeg, float masseChargeKg = 0.0f); //maintient les moteurs en position
         float Position() const; // Retourne la position actuelle du moteur en degrés
-        void SetCurrent(float courantAnatomique);
+        void SetCurrent(float courantAnatomique); //commande le courant du moteur
         void PrintData(); // Affiche les données actuelles du moteur (position, RPM, température, etc.)
-        float CalculerCourantButee(float posActuelle) const;
+        float CalculerCourantButee(float posActuelle) const; // Calcule le courant à appliquer si on dépasse les limites angulaires
         bool Actualiser(); //Fonction pour actualiser les données de l'encodeur une seule fois par boucle et stopper si aucune information
         float GetTempMotor() const { // Température du moteur, ou température simulée si le mode test est activé pour ce moteur (cf. config.cpp)
             if (TEMP_SIMULEE_MOTEUR >= 0.0f && _can_id == CAN_ID_TEMP_SIMULEE) return TEMP_SIMULEE_MOTEUR;
             return _vesc.data.tempMotor;
         }
-        float GetVoltage() const { return _vesc.data.inpVoltage; }
-        float GetPosition() const { return Position(); }        float GetRpm() const { return _vesc.data.rpm; }
-        float GetCurrent() const { return _vesc.data.avgMotorCurrent; }
+        float GetVoltage() const { return _vesc.data.inpVoltage; } //renvoie l'intensité
+        float GetPosition() const { return Position(); }// renvoie la position en degré 
+        float GetRpm() const { return _vesc.data.rpm; } //renvoie le rpm
+        float GetCurrent() const { return _vesc.data.avgMotorCurrent; } //renvoie le courrant
         float EstimerChargeKg(float brasDeLevierMetres = 0.35f, float kt = 0.1f) const; // Estimation de la charge portée en kg
         bool VerifierCoherenceEncodeur(); // Vérifie la cohérence de l'encodeur en comparant la position actuelle avec la position précédente et la variation maximale autorisée (DELTA_MAX_ANGLE)
         // valeur du bras de levier et de Kt pris arbitrairement, à ajuster selon les caractéristiques du moteur et du bras de levier.
