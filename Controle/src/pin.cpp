@@ -1,5 +1,6 @@
 #include "pin.h"
 
+// Rester sur ces broches (ADC1) : l'ADC2 ne fonctionne pas avec le Wi-Fi
 #pragma region definition des pins des capteurs de pression
 const int PIN_PRESSION_BRAS_DROIT_DROIT = 34; // Pin pour le capteur de pression du coude droit
 const int PIN_PRESSION_BRAS_DROIT_GAUCHE = 35; // Pin pour le capteur de pression du coude gauche

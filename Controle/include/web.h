@@ -10,13 +10,14 @@
 #include <LittleFS.h>
 #include "config.h"
 
+// Mesures envoyées au site (les six premières : coude droit uniquement)
 struct TelemetrieMoteur {
-    float tempMotor;
-    float inpVoltage;
-    float angle;
-    float rpm;
-    float current;
-    float chargeKg;
+    float tempMotor; // °C
+    float inpVoltage; // V
+    float angle; // degrés
+    float rpm; // tours électriques/min (à diviser par 21)
+    float current; // A
+    float chargeKg; // kg (estimation)
     uint8_t etatThermique; // 0 = normal, 1 = alerte, 2 = critique => voir EtatThermique dans moteur.h (état le plus grave des 4 moteurs)
     float tempMax;             // Température du moteur le plus chaud (°C)
     uint8_t moteurLePlusChaud; // Index dans tousLesMoteurs[] (main.cpp) : 0 = coude droit, 1 = coude gauche, 2 = épaule droite, 3 = épaule gauche
@@ -26,6 +27,7 @@ struct TelemetrieMoteur {
 void setTelemetrieMoteur(const TelemetrieMoteur& data);
 TelemetrieMoteur getTelemetrieMoteur();
 
+// Site de contrôle, exécuté sur le Core 0. Ne communique jamais directement avec les VESC.
 class Web {
     public :
         Web(); // constructeur de la classe Web pour le serveur web en mode AP

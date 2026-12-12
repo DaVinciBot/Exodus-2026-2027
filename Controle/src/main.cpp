@@ -1,8 +1,12 @@
+// Programme principal, point de départ du projet.
+// setup() : exécutée une fois, démarre les moteurs, la sécurité, puis le site (Core 0).
+// loop()  : tourne en continu sur le Core 1, contrôle la sécurité puis publie les mesures pour le site.
 #include "main.h"
 #include "securite.h"
 #include "config.h"
 #include "moteur.h"
 
+// Moteurs créés dans config.cpp
 extern MoteurBrushless MoteurCoudeDroit;
 extern MoteurBrushless MoteurCoudeGauche;
 extern MoteurBrushless MoteurEpauleDroit;
@@ -32,12 +36,14 @@ MoteurBrushless* const tousLesMoteurs[] = { &MoteurCoudeDroit, &MoteurCoudeGauch
 // Mise à jour de la télémétrie pour le serveur Web (Core 0)
 void publierTelemetrie(EtatThermique etatThermique, float tempMax, uint8_t moteurLePlusChaud) {
   TelemetrieMoteur telemetry;
+  // Mesures du coude droit uniquement
   telemetry.tempMotor = MoteurCoudeDroit.GetTempMotor();
   telemetry.inpVoltage = MoteurCoudeDroit.GetVoltage();
   telemetry.angle = MoteurCoudeDroit.GetPosition();
   telemetry.rpm = MoteurCoudeDroit.GetRpm();
   telemetry.current = MoteurCoudeDroit.GetCurrent();
   telemetry.chargeKg = MoteurCoudeDroit.EstimerChargeKg(0.35f, 0.1f); // levier de 35 cm et kt approx
+  // Bilan de tous les moteurs
   telemetry.etatThermique = etatThermique;
   telemetry.tempMax = tempMax;
   telemetry.moteurLePlusChaud = moteurLePlusChaud;
@@ -61,6 +67,7 @@ for (MoteurBrushless* moteur : tousLesMoteurs) {
   }
   
   #pragma region lancement du système de fichiers LittleFS
+    // En cas d'échec, ni le site ni le watchdog ne démarrent
     if(!LITTLEFS.begin()){
       Logger::Log("Erreur lors de l'initialisation de LittleFS");
       return;
@@ -84,11 +91,13 @@ for (MoteurBrushless* moteur : tousLesMoteurs) {
   #pragma endregion
 }
 
+// Boucle principale (Core 1) : contrôle la sécurité, puis publie les mesures
 void loop()
 {
   const uint8_t NB_MOTEURS = sizeof(tousLesMoteurs) / sizeof(tousLesMoteurs[0]);
 
   BilanSecurite bilan;
+  // Problème détecté : aucune commande, mais le site reste informé
   if (!Securite::VerifierSysteme(tousLesMoteurs, NB_MOTEURS, bilan)) {
     publierTelemetrie(bilan.etatThermique, bilan.tempMax, bilan.moteurLePlusChaud);
     Securite::NourrirWatchdog();
@@ -96,6 +105,7 @@ void loop()
     return;
   }
 
+  // Ancien pilotage du coude droit, désactivé
   // bool correctionCD = MoteurCoudeDroit.AngleVerification(false);
 
   // if(!correctionCD) { //ne s' active que si le moteur n'a pas été corrigé par la fonction AngleVerification() (donc était déjà dans les limites)
@@ -113,6 +123,7 @@ void loop()
   //   }
   // }
 
+  // Affichage des capteurs de pression (pas encore utilisés pour piloter)
   if (Logger::EstActif()) {
     Logger::Log(String(PressionBrasDroitDroit.capteurDetecte()));
     Logger::Log(String(PressionBrasDroitGauche.capteurDetecte()));

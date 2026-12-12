@@ -1,5 +1,27 @@
 // Fichier pour implémenter les fonctions de la classe MoteurBrushless déclarée dans moteur.h, pour pouvoir controller et avoir un retour d'information sur les moteurs brushless.
 // Pour empécher l'encodeur de donner des fausses valeurs dangereuses, on peut créer une fonction qui vérifie qu'à chaque boucle, l'angle du moteur de varie que d'une quatité maximale définie par rapport à la dernière boucle (si l'encodeur bouge mais n'est pas débranché, il va d'un coup donner une valeur d'angle possible mais incohérente par rapport à la valeur précédente)
+// ================= FONCTIONNEMENT DE LA CLASSE MOTEURBRUSHLESS ==================
+// Rôle : piloter une articulation. Un objet = un moteur + son VESC + son encodeur (4 objets créés dans config.cpp).
+// --- Déroulement ---
+// 1. Init() : prépare la liaison avec le VESC, une seule fois au démarrage
+// 2. Actualiser() : à chaque tour, lit le VESC et vérifie que les mesures sont fiables
+// 3. les fonctions Get...() : renvoient ces dernières mesures, sans interroger de nouveau le VESC
+// 4. CompenserGravite() ou MaintenirPosition() : calculent un courant, puis l'envoient avec SetCurrent()
+// --- Méthodes à ne pas confondre ---
+// SetCurrent()           : envoie un courant après contrôle des butées, c'est la seule à utiliser pour bouger
+// CalculerCourantButee() : calcule le courant de rappel, sans rien envoyer
+// CompenserGravite()     : porte le poids, le bras reste libre de bouger
+// MaintenirPosition()    : porte le poids et ramène le bras à un angle précis
+// Stop() / ArretSecurite() : les deux mettent le moteur à 0 A, la première affiche en plus un message
+// VerifierTemperature()  : calcule l'état thermique, GetEtatThermique() : redonne le dernier calculé
+// --- Deux angles différents ---
+// _vesc.data.pidPos : angle brut de l'encodeur
+// Position()        : angle réel du bras (0° = bras vers le bas), corrigé de l'offset et du sens du moteur
+// --- Variables à ne pas confondre ---
+// _dernierePosition : dernier angle brut valide, pour détecter un saut de l'encodeur
+// _anglePrecedent   : dernier angle du bras, pour calculer la vitesse dans MaintenirPosition()
+// _config           : réglages de l'articulation (butées, gains, courant max), donnés par config.cpp
+// ================================================================================
 #include "moteur.h"
 #include "securite.h"
 
@@ -33,6 +55,8 @@ float MoteurBrushless::Position() const { // Retourne l'angle anatomique relatif
 }
 
 
+// Butée virtuelle : agit comme un ressort qui ramène le bras dans la plage autorisée.
+// Courant de rappel (A) = kpButee x dépassement (°), 0 si le bras est dans la plage.
 float MoteurBrushless::CalculerCourantButee(float posActuelle) const {
     if (posActuelle < _config.angleMinDeg) {//si le bras est trop tendu
         float depassement = _config.angleMinDeg - posActuelle; //le depassement est la difference du minimum et de notre position
@@ -45,6 +69,8 @@ float MoteurBrushless::CalculerCourantButee(float posActuelle) const {
     return 0.0f; //si pas de pb, on fait rien
 }
 
+// Envoie un courant (A) au moteur en respectant les butées. Positif = le bras se plie ou se lève.
+// Toute commande doit passer par ici : c'est le seul endroit où les butées sont vérifiées.
 void MoteurBrushless::SetCurrent(float courantAnatomique) {
     float posActuelle = Position(); //on prend la position
 
@@ -69,18 +95,22 @@ void MoteurBrushless::SetCurrent(float courantAnatomique) {
     _vesc.setCurrent(courantMoteur, _can_id);//on envoie le courant dans un moteur 
 }
 
+// Compense le poids du bras et de la charge. Couple du poids = m x g x L x sin(angle) :
+// nul quand le bras pend (0°), maximal à l'horizontale (90°).
 void MoteurBrushless::CompenserGravite(float masseChargeKg) { 
     float angleRad = Position() * DEG_TO_RAD; //on calcule l'angle radian pr utilisation du sinus
     float courantGravite = (_config.kGraviteBras + _config.kGraviteCharge * masseChargeKg) * sinf(angleRad); //on calcule le courant requis pour maintenir la position
     SetCurrent(courantGravite);//on envoie ce courant
 }
 
+// Maintient un angle : courant = kp x erreur - kd x vitesse + compensation de gravité.
+// kp ramène vers la cible (ressort), kd freine le mouvement pour éviter les oscillations (amortisseur).
 void MoteurBrushless::MaintenirPosition(float angleCibleDeg, float masseChargeKg) { 
     angleCibleDeg = constrain(angleCibleDeg, _config.angleMinDeg, _config.angleMaxDeg);//verification qu el'angle est dans le bon intervalle
 
     unsigned long maintenantMs = millis();//recupere le temps depuis le démarrage de la carte
     float dt = (maintenantMs - _dernierTempsMs) / 1000.0f; //calcul temps depuis dernière execution
-    _dernierTempsMs = maintenantMs;
+    _dernierTempsMs = maintenantMs; //mémorisé pour le prochain appel
     if (dt <= 0.0001f || dt > 0.1f) dt = 0.01f;  //on vérifie que le temps est cohérent pour éviter des valeurs de vitesse aberrante
 
     float angleActuel = Position(); // on prend l'angle actuel
@@ -105,6 +135,8 @@ void MoteurBrushless::PrintData() {
 }
 
 
+// Masse portée (kg) estimée à partir du courant, bras immobile. Ordre de grandeur : le poids du bras est inclus.
+// brasDeLevierMetres : distance axe du moteur - charge. kt : couple par ampère (N.m/A).
 float MoteurBrushless::EstimerChargeKg(float brasDeLevierMetres, float kt) const {
     // Couple moteur Tau = Kt * I (en N.m)
     // Force F = Tau / L (en N)
@@ -120,6 +152,8 @@ float MoteurBrushless::EstimerChargeKg(float brasDeLevierMetres, float kt) const
     return chargeKg; //on retourne le poids
 }
 
+// Lit le VESC puis vérifie, dans l'ordre : la communication, les erreurs du VESC et l'encodeur.
+// Retourne false si les mesures sont inutilisables. Bloque jusqu'à 100 ms si le VESC ne répond pas.
 bool MoteurBrushless::Actualiser() {
     bool commOk = _vesc.getVescValues(_can_id); //indique si la communication avec le vesc est ok
 
@@ -149,13 +183,14 @@ bool MoteurBrushless::Actualiser() {
     return true;
 }
 
+// Détecte un saut d'angle impossible entre deux lectures (aimant décollé, faux contact)
 bool MoteurBrushless::VerifierCoherenceEncodeur() {
     float posActuelle = _vesc.data.pidPos; //on prend la position (pas anatomique)
 
     if (!_positionInitialisee) { //si c'est la premiere position, on initialise dernierePosition
         _dernierePosition = posActuelle;
         _positionInitialisee = true;
-        return true;
+        return true; //rien à comparer pour la première mesure
     }
 
     // Distance angulaire circulaire minimale (gère le passage 359° -> 0°)
@@ -167,7 +202,7 @@ bool MoteurBrushless::VerifierCoherenceEncodeur() {
         return false;
     }
 
-    _dernierePosition = posActuelle;
+    _dernierePosition = posActuelle; //mesure valide : référence du prochain tour
     return true;
 }
 
@@ -176,6 +211,8 @@ void MoteurBrushless::ArretSecurite() {
     _vesc.setCurrent(0.0f, _can_id);//le courant dans le moteur est fixé à 0A
 }
 
+// Classe la température en NORMAL, ALERTE ou CRITIQUE.
+// Hystérésis : après un état critique, le moteur doit redescendre à TEMP_REARMEMENT_MOTEUR pour en sortir.
 EtatThermique MoteurBrushless::VerifierTemperature() {
     float temp = GetTempMotor(); // passe par GetTempMotor() pour prendre en compte la température simulée en mode test
     EtatThermique precedent = _etatThermique;

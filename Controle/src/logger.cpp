@@ -1,4 +1,6 @@
 //Fichier qui permet de faire du logging en affichant l'id du core qui affiche le message, pour faciliter le débuggage, vu qu'on utilise les deux cores de l'ESP32 pour faire tourner le projet.
+// Fonctionnement : Log() affiche un message sur le port série, SetActif() active ou coupe tous les logs,
+// EstActif() dit s'ils sont activés. Le verrou "disponible" empêche les deux cœurs d'écrire en même temps.
 
 #include "logger.h"
 
@@ -18,6 +20,7 @@ void Logger::Log(const String &message) {
         return; // Sortie immédiate : aucun blocage UART si les logs sont désactivés
     }
 
+    // Attend que l'autre cœur ait fini d'écrire
     while (disponible.test_and_set()) {
         yield();
     }
@@ -28,5 +31,5 @@ void Logger::Log(const String &message) {
     Serial.print("] ");
     Serial.println(message);
 
-    disponible.clear();
+    disponible.clear(); // Libère le verrou
 }

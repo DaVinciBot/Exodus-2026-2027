@@ -24,6 +24,7 @@ enum CodeDefaut : uint8_t {
     DEFAUT_DEMARRAGE           // Démarrage normal avec VERROU_AU_DEMARRAGE = true
 };
 
+// État de la batterie LiPo 6S
 enum EtatBatterie : uint8_t {
     BATTERIE_OK = 0,
     BATTERIE_FAIBLE = 1,    // Sous POURCENT_BATTERIE_ALERTE, ou sous le seuil critique depuis moins de DUREE_BATTERIE_CRITIQUE_MS
@@ -33,12 +34,14 @@ enum EtatBatterie : uint8_t {
 
 
 
+// Bilan thermique des moteurs, rempli par VerifierSysteme() et envoyé au site
 struct BilanSecurite {
     EtatThermique etatThermique = THERMIQUE_NORMAL;
     float tempMax = -1000.0f;
     uint8_t moteurLePlusChaud = 0;
 };
 
+// Au premier défaut grave, les moteurs restent à 0 A jusqu'à un réarmement depuis le site
 class Securite {
     public:
         // --- Démarrage ---
@@ -62,11 +65,12 @@ class Securite {
         static EtatBatterie SurveillerBatterie(float tension);
         static uint8_t PourcentageBatterie(float tension); // 0 à 100 %
         static float DistanceAngulaire(float a, float b);  // Écart minimal entre deux angles en degrés (gère le passage 359° -> 0°)
-        static bool VerifierSysteme(MoteurBrushless* const moteurs[], uint8_t nbMoteurs, BilanSecurite& bilan);
+        static bool VerifierSysteme(MoteurBrushless* const moteurs[], uint8_t nbMoteurs, BilanSecurite& bilan); // Contrôle complet, true = moteurs pilotables
 
 // À ajouter dans class Securite (section public:) :
     private:
         static portMUX_TYPE _mux;                 // Protège les variables partagées entre les deux cœurs
+        // volatile : variables modifiables par l'autre cœur
         static volatile bool _verrouille;
         static volatile CodeDefaut _defaut;
         static volatile int8_t _moteurEnDefaut;

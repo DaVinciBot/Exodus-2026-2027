@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include "logger.h"
 
+// Capteur de pression FSR : détecte un appui, sans mesurer la force
 class Pression {
     public:
         Pression(int pin); // Initialisation du capteur de pression en définissant le pin en entrée

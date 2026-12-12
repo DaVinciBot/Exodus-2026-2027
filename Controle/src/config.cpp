@@ -1,4 +1,6 @@
 //Fichier de configuration pour la définition des constantes utilisées dans le projet.
+// Fonctionnement : c'est ici que se règlent les valeurs (config.h ne fait que les déclarer, sauf les constexpr).
+// Le fichier contient les réglages généraux, les réglages de chaque articulation, puis la création des 4 moteurs.
 
 #include "config.h"
 #include "main.h"
@@ -29,6 +31,7 @@ const char* ssid = "Exodus";       // Nom du réseau Wi-Fi
 const char* password = "Exodus26"; // Mot de passe du réseau Wi-Fi
 #pragma endregion
 
+// Garder le même ordre que tousLesMoteurs[] (main.cpp) et NOMS_MOTEURS (index.html)
 #pragma region CAN ID moteur Brushless
 const int can_id_moteur_coude_droit = 0; // ID pour le moteur du coude droit
 const int can_id_moteur_coude_gauche = 1; // ID pour le moteur du coude gauche
@@ -39,6 +42,7 @@ const int can_id_moteur_epaule_gauche = 3; // ID pour le moteur de l'épaule gau
 
 
 // --- Configurations mécaniques individuelles ---
+// Reste à calibrer : offsetZeroDeg, kGraviteBras et kGraviteCharge
 ConfigMoteur cfgEpauleDroit = {
     1,      // sensMoteur (+1 droite, -1 gauche)
     0.0f,   // offsetZeroDeg (angle brut VESC bras vertical vers le bas)

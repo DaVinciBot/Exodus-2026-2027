@@ -1,8 +1,24 @@
 //Définition de la classe Web pour le serveur web en mode AP
+// ======================== FONCTIONNEMENT DE LA CLASSE WEB =======================
+// Rôle : créer le réseau Wi-Fi de l'ESP32 et y héberger le site de contrôle.
+// Tout tourne dans une tâche séparée sur le Core 0, pour ne pas ralentir loop() (Core 1).
+// --- Déroulement ---
+// setup() crée la tâche -> tacheServeurWebStatic() sert de point d'entrée -> tacheServeurWeb() fait le travail :
+// démarre le Wi-Fi, déclare les adresses ci-dessous, puis répond aux requêtes en boucle.
+// --- Adresses du site ---
+// /       : la page (index.html)
+// /data   : les mesures et l'état de sécurité, en JSON
+// /estop  : arrêt d'urgence, verrouille tout de suite
+// /reset  : demande de réarmement, acceptée ou refusée ensuite par loop()
+// --- Échange des mesures entre les deux cœurs ---
+// loop() écrit avec setTelemetrieMoteur(), le site lit avec getTelemetrieMoteur().
+// ================================================================================
 
 #include "web.h"
 #include "securite.h"
 
+// Mesures partagées entre les deux cœurs : loop() les écrit (Core 1), le site les lit (Core 0).
+// Le verrou évite de lire des données à moitié mises à jour.
 static TelemetrieMoteur g_telemetrie = {}; 
 static portMUX_TYPE g_telemetrieMux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -24,6 +40,7 @@ TelemetrieMoteur getTelemetrieMoteur() {
 
 Web::Web() : server(80) {}
 
+// FreeRTOS exige une fonction statique : elle récupère l'objet web et appelle sa vraie méthode
 void Web::tacheServeurWebStatic(void* parameter)
 {
   Web* instance = static_cast<Web *>(parameter);
@@ -42,6 +59,7 @@ void Web::tacheServeurWeb() // tâche du serveur web (instance)
   Logger::Log("Mot de passe du réseau: " + String(this->_password));
   Logger::Log("Adresse IP de l'AP: " + WiFi.softAPIP().toString());
 
+  // Page principale : server.on() associe une adresse à la fonction qui y répond
   server.on("/", [this]() {
     File file = LITTLEFS.open("/index.html", "r");
     if (!file) {
@@ -52,6 +70,7 @@ void Web::tacheServeurWeb() // tâche du serveur web (instance)
     file.close();
   });
 
+  // Icône de l'onglet
   server.on("/dvbFavicon.png", [this]() {
     File file = LITTLEFS.open("/dvbFavicon.png", "r");
     if (!file) {
@@ -70,6 +89,8 @@ void Web::tacheServeurWeb() // tâche du serveur web (instance)
     CodeDefaut defaut = Securite::GetDefaut();
     int batteriePct = (t.inpVoltage < TENSION_MIN_BATTERIE_PRESENTE) ? -1 : Securite::PourcentageBatterie(t.inpVoltage); // -1 = pas de batterie (USB)
 
+    // JSON écrit dans un tableau de taille fixe pour ne pas fragmenter la mémoire.
+    // Les noms des champs doivent rester les mêmes que dans index.html.
     char jsonResponse[512];
     snprintf(jsonResponse, sizeof(jsonResponse),
       "{\"tempMotor\":%.1f,\"battery\":%.1f,\"angle\":%.1f,\"rpm\":%.0f,\"current\":%.2f,\"chargeKg\":%.2f,"

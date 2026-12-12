@@ -1,4 +1,6 @@
 // Fichier pour implémenter les fonctions de la classe Pression déclarée dans pression.h, pour pouvoir avoir un retour d'information sur les capteurs de pression.
+// Fonctionnement : un objet = un capteur. ValeurCapteur() lit la valeur brute (0 à 4095),
+// capteurDetecte() la compare au seuil sensibilite_capteur_force : true = appui détecté.
 
 #include "pression.h"
 
